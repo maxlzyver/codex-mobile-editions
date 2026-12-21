@@ -29,6 +29,7 @@ function makeFixture(id) {
   const pdfUri = 'file://' + (id === 'macos' ? '' : '/') + cwd.split('/').map((part, index) => index === 0 && /^[a-z]:$/i.test(part) ? part : encodeURIComponent(part)).join('/') + '/%E8%BE%93%E5%87%BA/%E6%96%87%E6%A1%A3.pdf#L2';
   const definitions = [
     ['查看报告', cwd + '/输出/研究 报告.txt:12', '输出/研究 报告.txt', 'text/plain'],
+    ['阅读笔记', '输出/笔记.md', '输出/笔记.md', 'text/markdown'],
     ['下载表格', '输出/结果%20表格.xlsx', '输出/结果 表格.xlsx', 'application/octet-stream'],
     ['阅读 PDF', pdfUri, '输出/文档.pdf', 'application/pdf'],
     ['HTML 源码', '输出/安全预览.html', '输出/安全预览.html', 'text/html'],
@@ -41,7 +42,7 @@ function makeFixture(id) {
     ['已经移除的文件', '输出/不存在.pdf', null, null, 404],
   ];
   const references = new Map(definitions.map(([label, reference, relative, mime, status]) => [reference, { label, reference, path: relative, mime, status }]));
-  const message = '文件已生成，可以直接预览或下载：\n\n' + definitions.filter((_, index) => index !== 8).map(([label, reference]) => (label === '图片引用' ? '!' : '') + '[' + label + '](<' + reference + '>)').join('\n\n')
+  const message = '文件已生成，可以直接预览或下载：\n\n' + definitions.filter(([label]) => label !== '输出/图 表.png').map(([label, reference]) => (label === '图片引用' ? '!' : '') + '[' + label + '](<' + reference + '>)').join('\n\n')
     + '\n\n代码样式引用：`输出/图 表.png`\n'
     + '\n[相对越界](../outside.txt)\n[编码越界](%2e%2e%2foutside.txt)\n[重复编码](%252e%252e%252foutside.txt)'
     + '\n[跨项目](<' + otherCwd + '/secret.txt>)\n[脚本链接](javascript:alert(1))\n[数据链接](data:text/html,hello)'
@@ -75,7 +76,7 @@ const server = createServer(async (request, response) => {
         const file = fixture.definitions.find(value => value[2] === url.searchParams.get('path'));
         assert.ok(file, 'Only resolved fixture files can be read');
         const action = url.pathname.split('/').at(-1);
-        if (action === 'preview') json(response, file[3] === 'application/octet-stream' ? 415 : 200, file[3] === 'application/octet-stream' ? { error: '该文件不是 UTF-8 文本，请下载后查看。' } : { text: reportText, name: file[2].split('/').at(-1) });
+        if (action === 'preview') json(response, file[3] === 'application/octet-stream' ? 415 : 200, file[3] === 'application/octet-stream' ? { error: '该文件不是 UTF-8 文本，请下载后查看。' } : { text: file[3] === 'text/markdown' ? '## 笔记\n\n**完成**\n\n' + reportText : reportText, name: file[2].split('/').at(-1) });
         else if (action === 'content') { response.writeHead(200, { 'content-type': file[3] }); response.end(file[3] === 'image/png' ? tinyPng : '%PDF-1.7 mock'); }
         else if (action === 'download') { response.writeHead(200, { 'content-type': 'application/octet-stream', 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(file[2].split('/').at(-1)) }); response.end(reportText); }
         else { errors.push('Unknown action: ' + action); json(response, 404, {}); }
@@ -145,6 +146,11 @@ try {
     await page.getByRole('button', { name: '查看报告', exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(output, id + '-' + width + '-chat-files.png'), fullPage: true });
 
+    await openFile(page, '阅读笔记');
+    await page.waitForSelector('#preview-content h2', { timeout: 3000 });
+    assert.equal(await page.locator('#preview-content strong').textContent(), '完成');
+    assert.equal(await page.locator('#preview-content script').count(), 0);
+    await closeFile(page);
     await openFile(page, '查看报告');
     await page.waitForSelector('#preview-content .file-text');
     assert.equal(await page.locator('#preview-content .file-text').textContent(), reportText);

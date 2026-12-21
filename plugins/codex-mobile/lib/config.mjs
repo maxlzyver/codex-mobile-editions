@@ -95,6 +95,16 @@ export async function findCodex(installationRoot, { env = process.env, platform 
   if (platform === 'darwin') candidates.push('/Applications/Codex.app/Contents/Resources/codex', path.join(home, 'Applications/Codex.app/Contents/Resources/codex'), path.join(home, '.local/bin/codex'), '/opt/homebrew/bin/codex', '/usr/local/bin/codex');
   for (const candidate of candidates) { const found = await usable(candidate); if (found) return found; }
   if (platform === 'win32') {
+    if (env.SystemRoot || env.SYSTEMROOT) {
+      try {
+        const powershell = path.join(env.SystemRoot || env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe');
+        const { stdout } = await executeFile(powershell, ['-NoProfile', '-NonInteractive', '-Command',
+          '(Get-AppxPackage -Name OpenAI.Codex | Where-Object PackageFamilyName -eq OpenAI.Codex_2p2nqsd0c76g0 | Select-Object -First 1).InstallLocation'],
+          { windowsHide: true, timeout: 6000, maxBuffer: 4096 });
+        const installed = await usable(path.join(stdout.trim(), 'app/resources/codex.exe'));
+        if (installed) return installed;
+      } catch { /* Continue with classic desktop and npm installations. */ }
+    }
     const local = env.LOCALAPPDATA || path.join(home, 'AppData/Local'), roaming = env.APPDATA || path.join(home, 'AppData/Roaming');
     const roots = [[path.join(local, 'OpenAI/Codex/bin'), 5], [path.join(local, 'Programs/Codex'), 6], [path.join(roaming, 'npm/node_modules/@openai/codex'), 10], [path.join(home, '.codex/bin'), 3]];
     let visited = 0;

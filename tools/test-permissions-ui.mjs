@@ -144,8 +144,10 @@ try {
     assert.equal(await page.locator('#release-notice').evaluate(node => node.open), false, 'Same version notice must not repeat'); assert.equal(await page.locator('#permission-guide').isVisible(), false);
     fixture.version = futureVersion(versions[id], 1); await refresh(page); await page.waitForFunction(() => document.querySelector('#release-notice').open);
     assert.equal(await page.locator('#release-notice-title').textContent(), `V${futureVersion(versions[id], 1)} 更新公告`); await page.locator('#release-notice-done').tap();
+    if (!await page.locator('#workspace.sidebar-open').count()) await page.locator('#sidebar-open:visible, #files-sidebar:visible').tap();
     await page.locator('#settings-open').tap(); await page.locator('#settings-tab-about').tap(); await page.locator('#release-notice-review').tap();
     assert.equal(await page.locator('#release-notice').evaluate(node => node.open), true); await page.locator('#release-notice-close').tap(); await page.locator('#settings-close').tap();
+    if (await page.locator('#workspace.sidebar-open').count()) await page.locator('#sidebar-close').tap();
 
     // Standalone Tasks.view has no desktop control/source labels; capability fields are authoritative.
     if (role === 'owner') { Object.assign(fixture.permissions, { allowMobileApprovals: false, allowMobileStop: false, allowOtherFiles: false }); await refresh(page); await waitPermission(page, false); }
@@ -204,7 +206,8 @@ try {
       await page.locator('#project-task').tap(); assert.equal(await page.locator('#project-select').inputValue(), extra);
     }
     if (role === 'controller') {
-      await page.locator('#settings-open').tap();
+      if (!await page.locator('#workspace.sidebar-open').count()) await page.locator('#sidebar-open:visible, #files-sidebar:visible').tap();
+    await page.locator('#settings-open').tap();
       await page.waitForFunction(() => document.querySelector('#update-status').textContent.includes('最新版本'));
       fixture.version = futureVersion(versions[id], 2); const identityGate = fixture.holdBootstrap = gate();
       await page.locator('#settings-tab-permissions').tap(); await identityGate.started;

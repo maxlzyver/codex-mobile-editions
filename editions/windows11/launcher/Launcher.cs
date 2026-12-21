@@ -19,8 +19,8 @@ using System.Reflection;
 [assembly: AssemblyProduct("Codex 移动助手 · Windows 11 专用版")]
 [assembly: AssemblyCompany("maxlzyver")]
 [assembly: AssemblyCopyright("Copyright © maxlzyver")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace CodexMobile
 {
@@ -90,7 +90,34 @@ namespace CodexMobile
 
     internal static class Program
     {
-        internal static readonly string Root = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern uint GetFinalPathNameByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, StringBuilder buffer, uint length, uint flags);
+
+        // Node resolves the module's real path. Use that same directory for the
+        // startup argument, mutex and service identity when opened via a junction.
+        private static string InstallDirectory()
+        {
+            string root = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar);
+            try
+            {
+                using (FileStream file = new FileStream(Application.ExecutablePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    StringBuilder buffer = new StringBuilder(32768);
+                    uint size = GetFinalPathNameByHandle(file.SafeFileHandle, buffer, (uint)buffer.Capacity, 0);
+                    if (size > 0 && size < buffer.Capacity)
+                    {
+                        string finalPath = buffer.ToString();
+                        if (finalPath.StartsWith(@"\\?\UNC\")) finalPath = @"\\" + finalPath.Substring(8);
+                        else if (finalPath.StartsWith(@"\\?\")) finalPath = finalPath.Substring(4);
+                        return Path.GetDirectoryName(finalPath);
+                    }
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return root;
+        }
+        internal static readonly string Root = InstallDirectory();
         internal static readonly string Runtime = Path.Combine(Root, ".runtime");
         internal static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
         internal static readonly object LogLock = new object();
@@ -98,7 +125,7 @@ namespace CodexMobile
         internal const string EditionId = "windows11";
         internal const string EditionLabel = "Windows 11 专用版";
         internal const string Platform = "Windows 11 x64";
-        internal const string Version = "1.4.0";
+        internal const string Version = "1.5.0";
         internal const string DisplayName = "Codex 移动助手 · Windows 11 专用版";
         internal static readonly long StartedAt = (long)(Process.GetCurrentProcess().StartTime.ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
 
@@ -301,6 +328,29 @@ namespace CodexMobile
             catch (IOException) { }
         }
 
+        private static string StoreCodex()
+        {
+            try
+            {
+                string shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+                string query = "(Get-AppxPackage -Name OpenAI.Codex | Where-Object PackageFamilyName -eq OpenAI.Codex_2p2nqsd0c76g0 | Select-Object -First 1).InstallLocation";
+                ProcessStartInfo info = new ProcessStartInfo(shell, "-NoProfile -NonInteractive -Command " + Program.QuoteArgument(query));
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+                info.RedirectStandardOutput = true;
+                using (Process process = Process.Start(info))
+                {
+                    if (!process.WaitForExit(5000)) { try { process.Kill(); } catch { } return null; }
+                    string root = process.StandardOutput.ReadToEnd().Trim();
+                    if (process.ExitCode == 0 && Path.IsPathRooted(root)) return Executable(Path.Combine(root, @"app\resources\codex.exe"));
+                }
+            }
+            catch (System.ComponentModel.Win32Exception) { }
+            catch (IOException) { }
+            catch (ArgumentException) { }
+            return null;
+        }
+
         internal static string FindCodex(string saved)
         {
             string explicitPath = Environment.GetEnvironmentVariable("CODEX_BINARY");
@@ -321,7 +371,7 @@ namespace CodexMobile
             FindTree(Path.Combine(roaming, @"npm\node_modules\@openai\codex"), "codex.exe", 10, candidates);
             FindTree(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".codex\bin"), "codex.exe", 3, candidates);
             candidates.Sort(delegate(string a, string b) { return File.GetLastWriteTimeUtc(b).CompareTo(File.GetLastWriteTimeUtc(a)); });
-            return candidates.Count > 0 ? candidates[0] : null;
+            return candidates.Count > 0 ? candidates[0] : StoreCodex();
         }
 
         internal static string FindNode()

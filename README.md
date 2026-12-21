@@ -15,11 +15,11 @@ Codex 移动助手让手机连接自己的电脑，查看聊天和任务进度�
 
 插件页面包含 **手机连接、设备、手机权限、使用说明、更新、关于** 六个栏目。手机扫码后，可直接在当前页面批准连接；设备授权与撤销、权限调整和更新设置都能在 Codex 内完成。
 
-两种入口连接同一份本地助手后台，共享手机配对和权限设置。手机端始终使用浏览器，无需安装本工具的手机 App。插件仍需要完整软件包中的后台与运行组件，因此安装后请保留整份软件文件夹。
+两种入口连接同一份本地助手后台，共享手机配对和权限设置。手机可以直接使用浏览器，也可以安装 Android 预览版。插件仍需要完整软件包中的后台与运行组件，因此安装后请保留整份软件文件夹。
 
 ## Android App
 
-从对应的 GitHub 发行页下载 APK。在电脑端打开「连接手机」，在 App 内扫描二维码，再由电脑批准。也可把电脑端复制的配对链接粘贴到 App。网页版入口同样适用。
+从 [V1.5.0 发布页](https://github.com/maxlzyver/codex-mobile-editions/releases/tag/v1.5.0) 下载 Android 预览版。它使用独立包名和签名，可以和 1.4.0 并存，需要重新配对。在电脑端打开「连接手机」，在 App 内扫描二维码，再由电脑批准。也可把电脑端复制的配对链接粘贴到 App。网页版入口同样适用。
 
 App 记住上次打开的聊天或项目。左上角打开侧栏，点开聊天或文件后自动收起。电脑端同一条互联网隧道继续运行时，App 可在 Wi-Fi 和移动数据之间切换并重连。隧道换地址后，回到可连接原局域网地址的网络即可同步，也可在 App 的连接面板手动更新。 [Android 构建与使用](android/README.md)
 
@@ -89,13 +89,13 @@ Codex 聊天支持从手机相册或文件管理器选择图片和普通文件�
 
 ## 下载与开始使用
 
-本源码的软件与插件版本为 **1.4.0**。公开版下载见 [发布页](https://github.com/maxlzyver/codex-mobile-editions/releases/latest)。完整软件 ZIP 内含插件、安装工具和教学。
+本源码的软件与插件版本为 **1.5.0**。公开版下载见 [发布页](https://github.com/maxlzyver/codex-mobile-editions/releases/latest)。完整软件 ZIP 内含插件、安装工具和教学。
 
 | 专用版 | 系统要求 | 完整软件包 | 插件安装入口 |
 | --- | --- | --- | --- |
-| [Windows 11](editions/windows11/README.md) | 原生 x64，内部版本 22000+ | `codex-mobile-windows11-1.4.0-x64.zip` | `Install-Plugin.cmd` |
-| [Windows 10](editions/windows10/README.md) | 22H2，内部版本 19045，原生 x64 | `codex-mobile-windows10-1.4.0-x64.zip` | `Install-Plugin.cmd` |
-| [macOS](editions/macos/README.md) | macOS 14+，Apple 芯片 / Intel | `codex-mobile-macos-1.4.0-universal.zip` | `Install-Plugin.command` |
+| [Windows 11](editions/windows11/README.md) | 原生 x64，内部版本 22000+ | `codex-mobile-windows11-1.5.0-x64.zip` | `Install-Plugin.cmd` |
+| [Windows 10](editions/windows10/README.md) | 22H2，内部版本 19045，原生 x64 | `codex-mobile-windows10-1.5.0-x64.zip` | `Install-Plugin.cmd` |
+| [macOS](editions/macos/README.md) | macOS 14+，Apple 芯片 / Intel | `codex-mobile-macos-1.5.0-universal.zip` | `Install-Plugin.command` |
 
 完整解压到当前用户可写的目录，保持目录结构。包内自带 Node.js 和网络连接组件，无需另装 npm；Codex 本身需在电脑上安装兼容版本。GitHub 自动生成的 **Source code ZIP 不含运行组件**，不能代替完整软件包。Windows ARM64 与 32 位系统不在支持范围，Windows 10 专用版也仍需兼容的 Codex 环境。
 

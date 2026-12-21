@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/katex.min.css">
+<style>
+html,body{min-height:100vh;background:#fff;letter-spacing:normal;font-family:Roboto,"Noto Sans CJK SC",sans-serif;font-synthesis:weight}
+body{padding:0 16px 6px;overflow-wrap:anywhere}
+#messages{margin:0 auto;padding-top:14px;display:block}
+#messages .message-body{max-width:100%}
+#messages .message.user .message-body{flex:0 1 auto;max-width:90%}
+#messages .message.assistant .message-content{white-space:normal}
+#messages .message-content:not(.rich-content){white-space:pre-wrap}
+#messages .process-content pre{overflow:auto;font-size:13px;max-height:300px;white-space:pre-wrap}
+#messages .process-content{padding:10px 12px 0}
+#messages .approval{margin:8px 0}
+#messages .approval button,.download{padding:10px 14px;min-height:44px;margin:4px 8px 0 0;border:0;color:var(--green);background:var(--green-soft);border-radius:10px}
+#messages .muted{color:var(--muted);font-size:14px;margin:28px 0}
+#messages .rich-content a{color:var(--green);text-decoration:underline}
+#messages summary{cursor:pointer}
+#latest{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);width:40px;height:40px;font-size:21px;border-radius:50%;background:white;color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 8px #10224922}
+</style>
+<script src="/compat.js"></script><script src="/marked.js"></script><script src="/katex.js"></script><script src="/rich-content.js"></script>
+</head><body><main id="messages"></main><button id="latest" aria-label="回到最新消息" hidden>↓</button><script src="/reader.js"></script></body></html>

@@ -231,6 +231,9 @@
       document.dispatchEvent(new CustomEvent('codex:bootstrap', { detail: data }));
       state.connected = true;
       $('app').dataset.role = state.role;
+      const actions = document.querySelector('.topbar-actions');
+      const dock = ['owner', 'controller'].includes(state.role) ? $('workspace-actions') : document.querySelector('.topbar');
+      if (actions.parentElement !== dock) dock.append(actions);
       updateStatus();
       if (['owner', 'controller'].includes(state.role)) {
         hidden('auth-view', true);
@@ -408,7 +411,7 @@
       const data = await api('/api/desktop/projects' + (fresh ? '?refresh=true' : ''));
       if (!current()) return;
       state.projectCatalog = data; state.nativeProjects = data.projects || []; state.projectCatalogAt = Date.now();
-      $('desktop-project-note').textContent = data.available === false ? data.hint || '请在电脑打开 Codex，连接后显示桌面项目。' : data.complete === false ? '显示当前桌面接口可访问的项目与聊天' : '';
+      $('desktop-project-note').textContent = data.available === false ? data.hint || '请在电脑打开 Codex，连接后显示桌面项目。' : '';
       hidden('desktop-project-note', !$('desktop-project-note').textContent); renderThreads();
     } catch (error) { if (current()) { $('desktop-project-note').textContent = error.message; hidden('desktop-project-note', false); } }
   }
@@ -669,8 +672,8 @@
       $('active-model').textContent = [thread.model || (thread.native ? '沿用桌面会话设置' : $('model-select').value || 'Codex 默认模型'), thread.effort].filter(Boolean).join(' · ');
       hidden('history-notice', !state.activeReadOnly);
       $('thread-title').textContent = thread.title || thread.name || thread.preview || '任务对话';
-      $('thread-state').textContent = state.activeReadOnly ? '历史记录' : `${thread.native ? '桌面原会话 · ' : ''}${statusLabel(thread)}`;
-      hidden('thread-state', !state.activeReadOnly && !statusLabel(thread));
+      $('thread-state').textContent = state.activeReadOnly ? '只读' : statusLabel(thread);
+      hidden('thread-state', !state.activeReadOnly && ['', '就绪', '已完成'].includes(statusLabel(thread)));
       hidden('stop-turn', !running || state.activeReadOnly || !taskPermission('stop', 'allowMobileStop'));
       updateStatus();
       $('prompt').disabled = state.activeReadOnly;
@@ -871,10 +874,11 @@
       },
     });
   }
-  function publicDisplayText(value) {
-    // Only known opaque assistant citation markers are presentation metadata.
-    // User text, code and quoted examples keep their exact original characters.
-    return String(value).split(/(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)/).map((part, index) => index % 2 ? part : part.replace(/(^[ \t]*>.*$)|\uE200(?:cite|filecite)\uE202(?:turn[\w.-]+(?:\uE202|[ ,])?)+\uE201/gm, (match, quoted) => quoted || '')).join('');
+  function textPreview(name, text) {
+    if (!/\.(md|markdown|mdown)$/i.test(name || '') || !window.CodexRich) return node('pre', 'file-text', text);
+    const documentView = node('div', 'markdown-preview');
+    window.CodexRich.render(documentView, text);
+    return documentView;
   }
   async function previewAttachment(attachment) {
     const url = window.CodexRich?.safeUrl(attachment.previewUrl), download = window.CodexRich?.safeUrl(attachment.downloadUrl);
@@ -890,7 +894,7 @@
       $('preview-content').replaceChildren(img); return;
     }
     if (/^(?:text\/|application\/(?:json|xml))/.test(attachment.mime || '') && attachment.size <= 1048576) {
-      try { const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' }); if (!response.ok) throw new Error('预览暂不可用'); const text = await response.text(); if (current()) $('preview-content').replaceChildren(node('pre', 'file-text', text.slice(0, 1048576))); }
+      try { const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' }); if (!response.ok) throw new Error('预览暂不可用'); const text = await response.text(); if (current()) $('preview-content').replaceChildren(textPreview(attachment.name, text.slice(0, 1048576))); }
       catch (error) { if (current()) $('preview-content').replaceChildren(node('p', '', error.message)); }
     } else $('preview-content').replaceChildren(node('p', '', '请下载原文件，在对应应用中打开。'));
   }
@@ -1017,7 +1021,7 @@
     const article = node('article', `message ${role}`);
     article.dataset.messageId = item.id || '';
     if (item.phase) article.dataset.phase = item.phase;
-    article.append(node('div', 'message-avatar', role === 'user' ? '我' : role === 'tool' ? '⌘' : 'C'));
+    article.setAttribute('aria-label', role === 'user' ? '我' : role === 'tool' ? '执行记录' : state.mode === 'gpt' ? 'GPT' : 'Codex');
     const body = node('div', 'message-body');
     const heading = node('div', 'message-name', role === 'user' ? '' : role === 'tool' ? item.title || '执行记录' : state.mode === 'gpt' ? 'GPT' : 'Codex');
     if (item.createdAt && role !== 'user') heading.append(node('time', '', dateLabel(item.createdAt)));
@@ -1025,13 +1029,13 @@
     if (delivery) {
       const label = node('span', 'message-delivery', delivery); label.dataset.status = item.delivery; heading.append(label);
     }
-    if (role !== 'user') body.append(heading);
+    if (role !== 'user' && item.createdAt) article.title = dateLabel(item.createdAt);
     const context = { threadId: state.activeId, cwd: state.thread?.cwd };
     const contentNode = () => {
       const pre = node(role === 'tool' ? 'pre' : 'div', 'message-content');
       if (item.deferred) pre.textContent = '正在加载执行记录…';
       else if (role === 'tool') renderMessageContent(pre, content, context);
-      else richMessageContent(pre, role === 'assistant' ? publicDisplayText(content) : content, context);
+      else richMessageContent(pre, role === 'assistant' ? (window.CodexRich?.publicText?.(content) ?? content) : content, context);
       return pre;
     };
     if (role === 'tool') {
@@ -1464,7 +1468,7 @@
     $('preview-content').append(node('p', '', '正在读取文件…'));
     try {
       const data = await api(textUrl); if (generation !== previewGeneration) return;
-      $('preview-content').replaceChildren(node('pre', 'file-text', data.text));
+      $('preview-content').replaceChildren(textPreview(entry.name, data.text));
     } catch (error) { if (generation === previewGeneration) $('preview-content').replaceChildren(node('p', '', `${error.message} 点击右上角「下载文件」可保存到手机。`)); }
   }
   async function forkThread() {
@@ -1613,7 +1617,7 @@
     if (state.pairingBusy || state.role !== 'owner') return;
     state.pairingBusy = true;
     $('refresh-pair').disabled = true;
-    const mode = state.pairMode;
+    const mode = state.pairMode, chosenLan = state.lanUrl;
     updateInternetNote();
     try {
       if (mode === 'internet' && !state.bootstrap?.connection?.publicUrl) {
@@ -1623,7 +1627,7 @@
       }
       showPairPlaceholder('正在生成连接码');
       const data = await api('/api/pairing', { method: 'POST', body: { mode, ...(mode === 'lan' && state.lanUrl ? { baseUrl: state.lanUrl } : {}) } });
-      if (mode !== state.pairMode) return;
+      if (mode !== state.pairMode || mode === 'lan' && chosenLan !== state.lanUrl) return;
       state.pairing = data;
       $('pair-url').value = data.url || '';
       if (data.qrDataUrl) {
@@ -1636,7 +1640,7 @@
     } catch (error) {
       state.pairing = null;
       showPairPlaceholder(error.message);
-    } finally { state.pairingBusy = false; $('refresh-pair').disabled = false; if (mode !== state.pairMode) createPairing(); }
+    } finally { state.pairingBusy = false; $('refresh-pair').disabled = false; if (mode !== state.pairMode || mode === 'lan' && chosenLan !== state.lanUrl) createPairing(); }
   }
   function updateCountdown() {
     if (!state.pairing?.expiresAt) return;
@@ -1740,7 +1744,7 @@
     state.pairing = null;
     updateLanOptions();
     document.querySelectorAll('[data-mode]').forEach((item) => { item.classList.toggle('active', item === button); item.setAttribute('aria-selected', String(item === button)); });
-    $('pair-mode-description').textContent = state.pairMode === 'lan' ? '手机与电脑连接同一个 Wi-Fi 后扫码。' : '支持移动数据和其他 Wi-Fi，随时连接电脑。';
+    $('pair-mode-description').textContent = state.pairMode === 'lan' ? '电脑和手机连同一个 Wi-Fi 或热点，选对电脑地址后扫码。' : '支持移动数据和其他 Wi-Fi，随时连接电脑。';
     await createPairing();
   }));
   $('copy-pair-url').addEventListener('click', async () => {
@@ -1794,6 +1798,16 @@
     }
   });
   $('composer').addEventListener('submit', sendPrompt);
+  const reading = $('conversation-scroll');
+  function positionJump() {
+    const bottomGap = reading.scrollHeight - reading.clientHeight - reading.scrollTop;
+    hidden('jump-latest', !state.activeId || !reading.clientHeight || bottomGap < Math.min(190, reading.clientHeight * .6));
+    $('jump-latest').style.bottom = (reading.parentElement.clientHeight - reading.offsetTop - reading.clientHeight + 10) + 'px';
+  }
+  reading.addEventListener('scroll', positionJump, { passive: true });
+  const readingSize = new ResizeObserver(positionJump);
+  readingSize.observe(reading); readingSize.observe($('messages'));
+  $('jump-latest').addEventListener('click', () => reading.scrollTo({ top: reading.scrollHeight, behavior: 'instant' }));
   $('composer-options-toggle').addEventListener('click', (event) => toggleComposerOptions(event.currentTarget.getAttribute('aria-expanded') !== 'true'));
   $('prompt').addEventListener('focus', () => toggleComposerOptions(false));
   $('prompt').addEventListener('input', resizePrompt);

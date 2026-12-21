@@ -3,7 +3,7 @@
     {
       "bytes": 775,
       "path": ".codex-plugin/plugin.json",
-      "sha256": "8af2c23845bb715b1b863ccc04b6045fdb40e155cc31e6bdcf9926a2f83ce1bd"
+      "sha256": "cf6caa32afe1e1532e540123a94d9c43ffeb87137d179d214ceb095c0178ac44"
     },
     {
       "bytes": 5221,
@@ -23,7 +23,7 @@
     {
       "bytes": 6600,
       "path": "README.md",
-      "sha256": "8aeeff6de955334bacf82a1cf4ad70bae687facd01662d73f2fe3108a42ed79b"
+      "sha256": "fc07f83111eda9337682f60344d2448b7b400c3cff1fb07aa52c9cfd94fb9b11"
     },
     {
       "bytes": 1006,
@@ -51,9 +51,9 @@
       "sha256": "2438cb577e852e4b737017b95e38b29cf4de498d065a4d0b91e35bdc2817a00b"
     },
     {
-      "bytes": 8516,
+      "bytes": 9236,
       "path": "lib/config.mjs",
-      "sha256": "bf103e2df131c0949f9d73499b49e24871d71cf582a7de4c4542d6d4456abe63"
+      "sha256": "a28e5711704dd49ee4eb9b1d2097f390dff1de512f1498abe31b649c069431e0"
     },
     {
       "bytes": 17008,
@@ -133,12 +133,12 @@
     {
       "bytes": 509,
       "path": "package.json",
-      "sha256": "27d192e7b492a19a995822dda976a6365e93c48f80d5589a56c77272692cd1aa"
+      "sha256": "9183561bbc0fcf49e3c99ab043a34b446364ea7e280fe87a359145c09f6b2253"
     },
     {
       "bytes": 407,
       "path": "plugin.json",
-      "sha256": "72e93c04e918edb54fce9c2eccf226b683de5887bd1af6be578cb764eb5a8c00"
+      "sha256": "f415bc2ea5f8dec1bcec0a8ae78412e506982e2e769782a74a6ce627c98e948c"
     },
     {
       "bytes": 536,
@@ -163,16 +163,16 @@
     {
       "bytes": 1944,
       "path": "skills/setup/SKILL.md",
-      "sha256": "0f10a2bffa267a272579816db2ff1935b7f7ea39f48547b02f309cd5bceea750"
+      "sha256": "b6e6281adf7767ac9805bb1012de159749c7fa91775873e4f777d88f8ae83906"
     },
     {
       "bytes": 646859,
       "path": "ui/app.html",
-      "sha256": "b3583b0f445b307ecd77fa2714e37081b074ef05fc74a4a012b6cc89122568f6"
+      "sha256": "890df407d3f3b8d6a364ac5bad8ab904ee31731d7784733e3fa926a219f20feb"
     }
   ],
   "name": "codex-mobile",
-  "releaseNotes": "V1.4.0 · 手机聊天与返回入口\n\n- 手机聊天栏调为紧凑布局。项目、模型与思考强度放进输入框旁的设置按钮。弹出键盘时，聊天区会跟随手机可用高度调整。\n- 已配对的手机可打开「任务列表 → 保存返回入口」，把地址加到当前浏览器的书签或主屏幕。重新打开后会继续上次的 Codex 或 GPT 聊天。\n- 电脑网页和 Codex 插件的手机连接页会显示当前返回地址。电脑需要保持在线；如果局域网地址或临时外网地址变化，请在新地址重新配对。\n\n- 新增 Android APK。手机扫码并在电脑端批准后，关闭 App、更新或切换网络仍可使用原设备绑定。换机、卸载重装、清除 App 数据或电脑端撤销后需重新扫码。\n- Android 使用原生聊天和可收起的项目侧栏，支持项目文件浏览、文本预览、下载和附件发送。Android 单个上传附件上限为 8 MiB。\n- 同一个互联网隧道运行期间使用同一随机 HTTPS 地址。若隧道重新生成，在原局域网重连可同步新地址，也可在 App 中手动更新地址。设备绑定随原电脑保留。\n- 助手每 6 小时检查一次更新。更新提醒可以选择本版本不再提示。\n\n插件使用教学\n\n1. 完整解压对应系统的 1.4.0 软件 ZIP。\n2. Windows 双击根目录 Install-Plugin.cmd，macOS 双击根目录 Install-Plugin.command。\n3. 打开 Codex，进入「插件 → Codex 移动助手」，生成二维码。手机扫码后，在电脑上批准设备。\n4. 已有配对可在同一浏览器打开返回地址。独立软件也可用 Codex-Mobile.exe 或 Start.command 启动。",
+  "releaseNotes": "V1.5.0 · 对话阅读与桌面分区\n\n- 聊天使用单行标题和输入栏，侧栏可切换 Codex、GPT 并按电脑分区展开项目。\n- 恢复 Windows 新版 Codex 的桌面连接，修复商店版自动发现和从目录联接启动的问题。\n- Android 预览版支持按画面实际比例扫码、Markdown、表格、代码、公式和输入草稿。与 1.4.0 分开安装，请重新扫码配对。\n- 用网页版打开聊天中的 Markdown 文件，可以直接阅读标题、列表、表格和代码。\n- 助手每 6 小时检查一次更新。想跳过当前版本，可在更新提醒中选择「本版本不再提示」。\n\n插件使用教学\n\n1. 完整解压对应系统的 1.5.0 软件 ZIP。\n2. Windows 双击根目录 Install-Plugin.cmd，macOS 双击根目录 Install-Plugin.command。\n3. 打开 Codex，进入「插件 → Codex 移动助手」，生成二维码。手机扫码后，在电脑上批准设备。\n4. 已有配对可在同一浏览器打开返回地址。独立软件也可用 Codex-Mobile.exe 或 Start.command 启动。",
   "schema": 1,
-  "version": "1.4.0"
+  "version": "1.5.0"
 }

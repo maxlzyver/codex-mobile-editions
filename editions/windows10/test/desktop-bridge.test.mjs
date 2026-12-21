@@ -16,10 +16,10 @@ const frame = value => {
   return packet;
 };
 
-async function fixture(t, handler, options = {}) {
+async function fixture(t, handler, options = {}, service = 'codex-browser-use') {
   // A unique mock-only named pipe ensures no test contacts the installed app.
   const pipe = process.platform === 'win32'
-    ? `\\\\.\\pipe\\codex-browser-use-${randomUUID()}`
+    ? `\\\\.\\pipe\\${service}-${randomUUID()}`
     : path.join(os.tmpdir(), `codex-mobile-test-${randomUUID()}.sock`);
   const sockets = new Set();
   const requests = [];
@@ -51,6 +51,14 @@ async function fixture(t, handler, options = {}) {
   await bridge.connect();
   return { bridge, requests };
 }
+
+test('the Windows app-tools endpoint can report the desktop sidebar', async t => {
+  const { bridge } = await fixture(t, (message, socket) => socket.write(frame({
+    jsonrpc: '2.0', id: message.id, result: content({ sections: [{ name: '工作' }] }),
+  })), {}, 'codex-app-tools');
+  const result = await bridge.callReadOnly('list_threads');
+  assert.equal(JSON.parse(result.contentItems[0].text).sections[0].name, '工作');
+});
 
 test('reads split length prefixes and fragmented UTF-8 JSON responses', async t => {
   const { bridge } = await fixture(t, (message, socket) => {

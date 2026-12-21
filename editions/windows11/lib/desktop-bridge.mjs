@@ -8,6 +8,8 @@ import { EventEmitter } from 'node:events';
 // requires a local constructor opt-in; no raw JSON-RPC is exposed to HTTP callers.
 // The adapter never impersonates an account or accesses credential files.
 const MAX_FRAME = 8 * 1024 * 1024;
+const DESKTOP_PIPE = /^codex-(?:app-tools|browser-use)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const PIPE_ROOT = '\\\\.\\pipe\\';
 const READ_ONLY_TOOLS = new Set([
   'list_threads', 'list_archived_threads', 'read_thread', 'wait_threads',
   'list_projects', 'read_project', 'get_thread',
@@ -43,8 +45,8 @@ export class DesktopBridge extends EventEmitter {
     const candidates = this.options.pipePath ? [this.options.pipePath] : [];
     if (process.platform === 'win32') {
       try {
-        const names = await readdir('\\\\.\\pipe\\');
-        for (const name of names) if (/^codex-browser-use-[0-9a-f-]{36}$/i.test(name)) candidates.push(`\\\\.\\pipe\\${name}`);
+        const names = await readdir(PIPE_ROOT);
+        for (const name of names) if (DESKTOP_PIPE.test(name)) candidates.push(PIPE_ROOT + name);
       } catch { /* An explicit inherited pipe still works when enumeration is denied. */ }
     }
     return [...new Set(candidates)].slice(0, 32);
@@ -79,7 +81,7 @@ export class DesktopBridge extends EventEmitter {
   }
 
   async _open(pipePath) {
-    if (process.platform === 'win32' && !/^\\\\\.\\pipe\\codex-browser-use-[0-9a-f-]{36}$/i.test(pipePath)) throw new Error('无效的桌面工具管道。');
+    if (process.platform === 'win32' && (!pipePath.startsWith(PIPE_ROOT) || !DESKTOP_PIPE.test(pipePath.slice(PIPE_ROOT.length)))) throw new Error('无效的桌面工具管道。');
     this._disconnect(new Error('桌面工具连接已更换。'));
     const socket = net.createConnection(pipePath);
     this.socket = socket;

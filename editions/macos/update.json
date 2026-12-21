@@ -14,7 +14,7 @@
     {
       "bytes": 8527,
       "path": "README.md",
-      "sha256": "c7947b33a9a9ac572d188cff20c4047f113b7af336db75f6fef9418f2c47525d"
+      "sha256": "74bccef8c8596967c84b7a7bb56bdbd5b9e83a3aeae7b86db7b96ab2b5f6d9e6"
     },
     {
       "bytes": 456,
@@ -42,9 +42,9 @@
       "sha256": "b84ada33e0aef1c716a408c9240a0441745870e56421af8dd18c2fea2ce8da0e"
     },
     {
-      "bytes": 1674,
+      "bytes": 876,
       "path": "docs/UPDATE-NOTES.md",
-      "sha256": "2a43250d80533c726a72d7abe08f76f9bcf2c57d8f088ef05b7e76a76aaf288f"
+      "sha256": "b60abf67653ce434ec2090753b298f203aa0538921db38da314da95cf24e2bbe"
     },
     {
       "bytes": 2828,
@@ -99,7 +99,7 @@
     {
       "bytes": 247,
       "path": "edition.json",
-      "sha256": "2d2230341ea5fa0f010c1142e1519b61151f2c5afe1c535dbe00669afef5c0f0"
+      "sha256": "9bca56593f75027136a81b8d99e125b0783e35f9dbae5a72f3721ea8288e7554"
     },
     {
       "bytes": 10685,
@@ -167,9 +167,9 @@
       "sha256": "a15e417c87eb1ab417501ae5dc900c0e31b610dead231ca8ac0bce7b166be808"
     },
     {
-      "bytes": 2058256,
+      "bytes": 2058392,
       "path": "lib/plugin-bundle.json",
-      "sha256": "f53fdcf482b9139511f37477f8f7358e73eecb47925a2ded83fa229284105fb3"
+      "sha256": "81d423cb9bc047f05fc531fe8348f61217395e0dc16548f05aaf3b2b09589f52"
     },
     {
       "bytes": 1296,
@@ -209,7 +209,7 @@
     {
       "bytes": 603,
       "path": "package.json",
-      "sha256": "51ea365eb309655cd1eafd85c8303ffb03fdbf93a1360a4458efec6105d1772d"
+      "sha256": "6044eab6f4d23a18342461ffb20448058b9ab58667e79ad859eadf1e046d747b"
     },
     {
       "bytes": 40084,
@@ -227,9 +227,9 @@
       "sha256": "ae7ffc0a72459a8c57518c5b060b9153760d5c43822426a9af09af3dadde2f96"
     },
     {
-      "bytes": 121518,
+      "bytes": 122487,
       "path": "public/app.js",
-      "sha256": "4369286253b79ad34716be565de8081cb84c1c61d79668fa40c8b20118f01492"
+      "sha256": "98deaa85cf9d6e3fab6562b0c68bb8e88ee13e9ffacae93a652b3cbca9945df0"
     },
     {
       "bytes": 35362,
@@ -247,9 +247,9 @@
       "sha256": "c5b951ebb87bbd143dc62bcf2c698509ed87e551b0a15ea21220f8dc00c91185"
     },
     {
-      "bytes": 37240,
+      "bytes": 37467,
       "path": "public/index.html",
-      "sha256": "c739cf1f5bc9ee5864c5eecb61b9f76fcdbe14d4870dd317b80ccd9ba928a318"
+      "sha256": "eef47b7b28965c4afcde9c9bb760bc468095c803d340840c727d649778cf7183"
     },
     {
       "bytes": 617,
@@ -257,9 +257,9 @@
       "sha256": "7e24ee63e003f34cb04f1169789b9218c2c39cb18bdfc61b571d061b5d2195c5"
     },
     {
-      "bytes": 8907,
+      "bytes": 9527,
       "path": "public/rich-content.js",
-      "sha256": "133b329b0c213b3ad16856c049b5b629bd9fe3a9c50613ccc22e14a0132a6e5e"
+      "sha256": "2757248036d6814f45fd2a77f5f5e543797abe0ee6bbe3a7613086a2878caeb7"
     },
     {
       "bytes": 17495,
@@ -272,9 +272,9 @@
       "sha256": "be23e4ed0723b2134d326b073bfbefc122556e4a7c38efbd2fd872e24ac6ee9a"
     },
     {
-      "bytes": 56222,
+      "bytes": 66028,
       "path": "public/styles.css",
-      "sha256": "ca6dcc29dd3607195f22a061cf892f65e9696d364bfe8f444e95c4c064380e4e"
+      "sha256": "08e4080d95b1b6f225cef27a4519e3abebd4d048e7a8821f7d4abfef652266f1"
     },
     {
       "bytes": 121660,
@@ -329,8 +329,8 @@
   ],
   "name": "Codex 移动助手",
   "platform": "macOS universal",
-  "releaseNotes": "V1.4.0 · 手机聊天与返回入口\n\n- 手机聊天栏调为紧凑布局。项目、模型与思考强度放进输入框旁的设置按钮。弹出键盘时，聊天区会跟随手机可用高度调整。\n- 已配对的手机可打开「任务列表 → 保存返回入口」，把地址加到当前浏览器的书签或主屏幕。重新打开后会继续上次的 Codex 或 GPT 聊天。\n- 电脑网页和 Codex 插件的手机连接页会显示当前返回地址。电脑需要保持在线；如果局域网地址或临时外网地址变化，请在新地址重新配对。\n\n- 新增 Android APK。手机扫码并在电脑端批准后，关闭 App、更新或切换网络仍可使用原设备绑定。换机、卸载重装、清除 App 数据或电脑端撤销后需重新扫码。\n- Android 使用原生聊天和可收起的项目侧栏，支持项目文件浏览、文本预览、下载和附件发送。Android 单个上传附件上限为 8 MiB。\n- 同一个互联网隧道运行期间使用同一随机 HTTPS 地址。若隧道重新生成，在原局域网重连可同步新地址，也可在 App 中手动更新地址。设备绑定随原电脑保留。\n- 助手每 6 小时检查一次更新。更新提醒可以选择本版本不再提示。\n\n插件使用教学\n\n1. 完整解压对应系统的 1.4.0 软件 ZIP。\n2. Windows 双击根目录 Install-Plugin.cmd，macOS 双击根目录 Install-Plugin.command。\n3. 打开 Codex，进入「插件 → Codex 移动助手」，生成二维码。手机扫码后，在电脑上批准设备。\n4. 已有配对可在同一浏览器打开返回地址。独立软件也可用 Codex-Mobile.exe 或 Start.command 启动。",
+  "releaseNotes": "macOS V1.5.0 · 对话阅读与桌面分区\n\n- 聊天使用单行标题和输入栏，侧栏可切换 Codex、GPT 并按电脑分区展开项目。\n- Android 预览版支持按画面实际比例扫码、Markdown、表格、代码、公式和输入草稿。与 1.4.0 分开安装，请重新扫码配对。\n- 用网页版打开聊天中的 Markdown 文件，可以直接阅读标题、列表、表格和代码。\n- 助手每 6 小时检查一次更新。想跳过当前版本，可在更新提醒中选择「本版本不再提示」。\n\n插件使用教学\n\n1. 完整解压 macOS 的 1.5.0 软件 ZIP。\n2. 双击根目录 Install-Plugin.command。\n3. 打开 Codex，进入「插件 → Codex 移动助手」，生成二维码。手机扫码后，在电脑上批准设备。\n4. 已有配对可在同一浏览器打开返回地址。独立软件也可用 Start.command 启动。",
   "repository": "maxlzyver/codex-mobile-editions",
   "runtimePolicy": "preserve",
-  "version": "1.4.0"
+  "version": "1.5.0"
 }

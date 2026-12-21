@@ -112,7 +112,8 @@ try {
     await page.waitForTimeout(100); assert.ok(fixture.calls.filter(call => call.path === '/api/updates').length > beforeReload);
     assert.equal(await noticeOpen(page), false, 'Explicitly skipped version stays suppressed across reloads');
 
-    fixture.phase = 'new version behind settings'; await page.locator('#settings-open').tap(); fixture.latest = secondVersion; await refresh(page); await page.waitForTimeout(500);
+    fixture.phase = 'new version behind settings'; if (!await page.locator('#workspace.sidebar-open').count()) await page.locator('#sidebar-open:visible, #files-sidebar:visible').tap();
+    await page.locator('#settings-open').tap(); fixture.latest = secondVersion; await refresh(page); await page.waitForTimeout(500);
     assert.equal(await noticeOpen(page), false, 'Update reminder must not cover an existing settings dialog');
     await page.locator('#settings-close').tap(); await refresh(page);
     await page.waitForFunction(() => document.querySelector('#update-notice').open);

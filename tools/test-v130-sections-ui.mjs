@@ -1,4 +1,5 @@
 // Mock desktop metadata only. This never opens or sends to a real user chat.
+import { question, answer } from './reading-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -76,6 +77,36 @@ const section = (page, id) => page.locator(`.sidebar-section[data-section-id="${
 const projectNode = (page, id) => page.locator(`.sidebar-project[data-project-id="${id}"]`);
 const waitForHeld = async () => { const end = Date.now() + 5000; while (!held.length && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 20)); assert.equal(held.length, 1); };
 try {
+  for (const [width, height] of [[390, 845], [360, 800], [412, 915], [844, 390], [768, 1024], [1280, 800]]) {
+    reset();
+    fixture.threads[0].title = '周末跑步分析';
+    fixture.threads[0].messages = [
+      { role: 'user', id: 'q', text: question },
+      { role: 'assistant', id: 'step', text: '正在核对各段配速。', phase: 'commentary' },
+      { role: 'assistant', id: 'a', text: answer, phase: 'final_answer' },
+    ];
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 1100, hasTouch: width < 1100, reducedMotion: 'reduce' });
+    await context.addInitScript(({ edition, version }) => {
+      localStorage.setItem(`codex-mobile.${edition}.notice.lastVersion`, version);
+      localStorage.setItem(`codex-mobile.${edition}.permissions-guide-dismissed.v1`, 'true');
+    }, { edition, version });
+    const page = await context.newPage();
+    page.setDefaultTimeout(6000);
+    await page.goto(origin);
+    await page.waitForSelector('.sidebar-section');
+    if (await page.locator('#sidebar-open').isVisible() && !await page.locator('#workspace.sidebar-open').count()) await page.locator('#sidebar-open').click();
+    await page.locator('[data-thread-id="child-a"]').click();
+    await page.waitForSelector('#messages table');
+    for (const selector of ['h2', 'strong', 'blockquote', 'pre code', 'math mfrac']) {
+      assert.ok(await page.locator('#messages ' + selector).count(), selector);
+    }
+    assert.equal(await page.locator('#messages table tbody tr').count(), 3);
+    const reading = await page.locator('#conversation-scroll').boundingBox();
+    assert.ok(reading.height >= height - 136, JSON.stringify({ width, height, reading }));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: path.join(output, `${edition}-${width}x${height}-format.png`), animations: 'disabled' });
+    await context.close();
+  }
   for (const width of [390, 320]) {
     reset();
     const height = width === 320 ? 560 : 700;
@@ -114,12 +145,14 @@ try {
     assert.equal(await section(page, 'work').getAttribute('open'), null);
     assert.equal(await projectNode(page, 'shared').getAttribute('open'), null);
 
+    if (!await page.locator('#workspace.sidebar-open').count()) await page.locator('#sidebar-open').tap();
     await page.locator('#chat-mode-gpt').tap();
     await page.waitForFunction(() => document.querySelector('[data-project-id="shared"] .thread-item')?.textContent.includes('GPT'));
     assert.notEqual(await section(page, 'work').getAttribute('open'), null);
     assert.notEqual(await projectNode(page, 'shared').getAttribute('open'), null);
     assert.equal(await page.locator('.sidebar-project').count(), 1);
     assert.equal(await page.locator('.thread-item').count(), 1);
+    if (!await page.locator('#workspace.sidebar-open').count()) await page.locator('#sidebar-open').tap();
     await page.locator('#chat-mode-codex').tap();
     await page.waitForFunction(() => document.querySelectorAll('.sidebar-project').length === 3);
     assert.equal(await section(page, 'work').getAttribute('open'), null);
@@ -128,9 +161,10 @@ try {
     await projectNode(page, 'shared').locator('summary').tap();
     await page.locator('[data-thread-id="child-a"]').tap();
     await page.waitForFunction(() => document.querySelector('#thread-title').textContent === '项目甲的聊天');
+    await page.screenshot({ path: path.join(output, `${edition}-${width}-reading.png`) });
     const bounds = await page.locator('#conversation-scroll').boundingBox();
     const composer = await page.locator('#composer').boundingBox();
-    assert.ok(bounds.height > height * 0.62 && bounds.y + bounds.height <= composer.y, JSON.stringify({ width, height, bounds, composer }));
+    assert.ok(bounds.height >= height - 116 && bounds.y + bounds.height <= composer.y, JSON.stringify({ width, height, bounds, composer }));
     assert.ok(composer.y + composer.height <= height, JSON.stringify(composer));
     const client = await context.newCDPSession(page);
     const x = Math.round(bounds.x + bounds.width / 2), y = Math.round(bounds.y + bounds.height / 3);
@@ -158,7 +192,7 @@ try {
         sendBottom: document.querySelector('#send').getBoundingClientRect().bottom,
       };
     });
-    assert.ok(keyboard.shell === 330 && keyboard.reading >= 155 && keyboard.sendBottom <= 330, JSON.stringify(keyboard));
+    assert.ok(keyboard.shell === 330 && keyboard.reading >= 215 && keyboard.sendBottom <= 330, JSON.stringify(keyboard));
     await page.evaluate(() => {
       document.querySelector('#prompt').blur();
       delete visualViewport.height;
@@ -166,7 +200,7 @@ try {
     });
     await page.setViewportSize({ width: 844, height: 390 });
     const landscape = await page.locator('#conversation-scroll').boundingBox();
-    assert.ok(landscape.height > 195 && await page.locator('#sidebar-open').isVisible(), JSON.stringify(landscape));
+    assert.ok(landscape.height >= 275 && await page.locator('#sidebar-open').isVisible(), JSON.stringify(landscape));
     await page.setViewportSize({ width, height });
 
     // The clean link works even after the old tab is gone.
@@ -208,6 +242,7 @@ try {
     assert.equal(await page.locator('[data-thread-id="child-a"]').count(), 1);
 
     // The same thread ID in GPT and Codex must restore with the original mode.
+    if (!await page.locator('#workspace.sidebar-open').count()) await page.locator('#sidebar-open').tap();
     await page.locator('#chat-mode-gpt').tap();
     await page.locator('#sidebar-open').tap();
     await page.locator('[data-thread-id="child-a"]').tap();
@@ -220,6 +255,7 @@ try {
     await page.reload();
     await page.waitForFunction(() => document.querySelector('#toast').textContent === '此聊天已不存在。');
     assert.equal(await page.locator('#send').isDisabled(), true);
+    if (!await page.locator('#workspace.sidebar-open').count()) await page.locator('#sidebar-open').tap();
     await page.locator('#chat-mode-codex').tap();
     await page.locator('#sidebar-open').tap();
     await page.locator('[data-thread-id="child-a"]').tap();

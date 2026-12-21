@@ -51,8 +51,10 @@ final class DeviceSession {
     JSONObject bootstrap(boolean wifi) throws Exception {
         if (!isBound()) throw new IOException("请先绑定电脑。");
         LinkedHashSet<String> candidates = new LinkedHashSet<>();
-        if (client != null && usedWifi == wifi && (wifi || !client.origin().startsWith("http:"))) candidates.add(client.origin());
-        if (wifi) {
+        // A working QR endpoint may be a hotspot or USB link even when the default network is cellular.
+        if (client != null && (usedWifi == wifi || client.origin().startsWith("http:"))) candidates.add(client.origin());
+        if (!wifi) candidates.add(publicAddress());
+        if (wifi || publicAddress().isEmpty() || client != null) {
             candidates.add(preferences.getString("lastLan", ""));
             JSONArray addresses = new JSONArray(preferences.getString("lan", "[]"));
             for (int index = 0; index < Math.min(addresses.length(), 5); index++) candidates.add(addresses.optString(index));

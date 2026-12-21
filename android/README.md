@@ -1,6 +1,6 @@
 # Codex 移动助手 Android
 
-适用于 Android 8.0 及以上，与电脑端 Codex 移动助手 1.4.0 配套。
+适用于 Android 8.0 及以上，与电脑端 Codex 移动助手 1.5.0 配套。
 
 1. 在电脑助手的「连接手机」中选择 Wi-Fi 或互联网连接，生成二维码。
 2. 在 App 里扫描电脑二维码，也可以粘贴电脑端复制的配对链接。
@@ -13,6 +13,10 @@ Android Keystore 保管设备密钥。电脑批准的授权在助手重启和升
 手机可发送文字和文件。Android 每条消息最多 8 个附件，每个最多 8 MiB。Codex 和 GPT 的发送、停止和审批权限以电脑端返回的能力为准。
 
 ## 从源码构建
+
+预览包使用独立应用标识 io.github.maxlzyver.codexmobile.preview。在下方构建命令中添加 --preview 即可构建，可与 1.4.0 并存。
+
+先在 plugins/codex-mobile 中执行 npm ci，构建时使用其中的 esbuild 转换为兼容旧版 Android WebView 的脚本。
 
 使用 JDK 21、Node.js 24、Android SDK Platform 36、Build Tools 36.0.0，以及 ZXing Core 3.5.3。ZXing 的 Apache 2.0 许可随 APK 打包。
 

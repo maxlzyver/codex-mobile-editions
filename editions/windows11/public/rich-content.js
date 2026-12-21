@@ -16,12 +16,12 @@
       if (match) return { type: 'mathInline', raw: match[0], text: match[1] || match[2] };
     } },
   ] });
-  function math(text, display) {
+  function math(text, display, output = 'mathml') {
     const el = node(display ? 'div' : 'span', display ? 'math-block' : 'math-inline');
     try {
       if (!window.katex || String(text).length > 8000) throw new Error('Formula unavailable');
       // Native MathML avoids inline-style/font dependencies; links, HTML and external images remain untrusted.
-      window.katex.render(text, el, { displayMode: display, output: 'mathml', trust: false, throwOnError: true, strict: 'error', maxExpand: 200, maxSize: 20 });
+      window.katex.render(text, el, { displayMode: display, output, trust: false, throwOnError: true, strict: 'error', maxExpand: 200, maxSize: 20 });
     } catch { el.append(node('code', 'math-source', text)); }
     return el;
   }
@@ -43,7 +43,7 @@
           case 'html': target.append(document.createTextNode(token.raw || token.text || '')); break;
           case 'br': target.append(node('br')); break;
           case 'hr': target.append(node('hr')); break;
-          case 'mathInline': case 'mathBlock': target.append(math(token.text, token.type === 'mathBlock')); break;
+          case 'mathInline': case 'mathBlock': target.append(math(token.text, token.type === 'mathBlock', hooks.mathOutput)); break;
           case 'strong': case 'em': case 'del': child = node(token.type); walk(child, token.tokens, depth + 1); target.append(child); break;
           case 'heading': child = node('h' + Math.max(2, Math.min(6, token.depth))); walk(child, token.tokens, depth + 1); target.append(child); break;
           case 'paragraph': case 'blockquote': child = node(token.type === 'paragraph' ? 'p' : 'blockquote'); walk(child, token.tokens, depth + 1); target.append(child); break;
@@ -65,8 +65,8 @@
           }
           case 'table': {
             const wrap = node('div', 'markdown-table-scroll'), table = node('table'), head = node('thead'), header = node('tr'), body = node('tbody');
-            for (const cell of token.header || []) { const th = node('th'); th.scope = 'col'; walk(th, cell.tokens, depth + 1); header.append(th); } head.append(header);
-            for (const cells of token.rows || []) { const row = node('tr'); for (const cell of cells) { const td = node('td'); walk(td, cell.tokens, depth + 1); row.append(td); } body.append(row); }
+            for (const cell of token.header || []) { const th = node('th'); th.scope = 'col'; th.dataset.align = token.align?.[header.children.length] || 'left'; walk(th, cell.tokens, depth + 1); header.append(th); } head.append(header);
+            for (const cells of token.rows || []) { const row = node('tr'); for (const cell of cells) { const td = node('td'); td.dataset.align = token.align?.[row.children.length] || 'left'; walk(td, cell.tokens, depth + 1); row.append(td); } body.append(row); }
             table.append(head, body); wrap.append(table); target.append(wrap); break;
           }
           default: text(target, token.raw || token.text || '');
@@ -97,5 +97,10 @@
     if (download) { const link = node('a', 'attachment-download', '下载'); link.href = download; link.download = attachment.name || ''; link.setAttribute('aria-label', '下载 ' + (attachment.name || '附件')); box.append(link); }
     return box;
   }
-  window.CodexRich = Object.freeze({ render, safeUrl, card, fileType });
+  function publicText(value) {
+    // Only known opaque assistant citation markers are presentation metadata.
+    // User text, code and quoted examples keep their exact original characters.
+    return String(value).split(/(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)/).map((part, index) => index % 2 ? part : part.replace(/(^[ \t]*>.*$)|\uE200(?:cite|filecite)\uE202(?:turn[\w.-]+(?:\uE202|[ ,])?)+\uE201/gm, (match, quoted) => quoted || '')).join('');
+  }
+  window.CodexRich = Object.freeze({ publicText, render, safeUrl, card, fileType });
 })();

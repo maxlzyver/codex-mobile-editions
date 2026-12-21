@@ -20,9 +20,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -45,35 +42,64 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public final class MainActivity extends Activity {
-    private static final int PAPER = 0xfffafbf9, INK = 0xff172733, MUTED = 0xff566879, LINE = 0xffdce4ea;
-    private static final int BLUE = 0xff2359c7, SOFT_BLUE = 0xffe7effd, NAV = 0xff192c3b, NAV_TEXT = 0xffedf4fa;
+    private static final int PAPER = 0xffffffff, INK = 0xff172733, MUTED = 0xff566879, LINE = 0xffdce4ea;
+    private static final int BLUE = 0xff3565e8, SOFT_BLUE = 0xffe7effd, NAV = 0xff192c3b, NAV_TEXT = 0xffedf4fa;
     private static final int GREEN = 0xff277354, ORANGE = 0xff925b22, WHITE = 0xffffffff;
     private static final int CAMERA_REQUEST = 1, PICK_FILES = 2, SAVE_FILE = 3;
     private static final int MAX_UPLOAD = 8 * 1024 * 1024;
-    private static final Pattern BOLD = Pattern.compile("\\*\\*([^*\\n]+)\\*\\*");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final List<Attachment> drafts = new ArrayList<>();
     private SharedPreferences prefs;
     private DeviceSession connection;
+    private QrScanner scanner;
     private ConnectivityManager networkManager;
     private boolean foreground, refreshing, approved, online, sending, gpt, gptAvailable, readOnly;
     private boolean showFiles, setup, leaseRevoked, running, pendingDesktopCreation;
     private boolean stopAllowed, approveAllowed, attachmentsAvailable, threadCanStop;
     private FrameLayout root, screen, shade, drawer;
-    private LinearLayout chat, files, messages, sidebarRows, fileRows, compose;
-    private ScrollView chatScroll, sidebarScroll, fileScroll;
+    private LinearLayout chat, files, sidebarRows, fileRows, compose;
+    private ScrollView sidebarScroll, fileScroll;
+    private ReaderView reader;
+    private final Map<String, JSONObject> downloads = new LinkedHashMap<>();
+    private final Set<String> decisions = new HashSet<>();
+    private void releaseReader() {
+        if (reader == null) return;
+        if (reader.getParent() instanceof ViewGroup) ((ViewGroup)reader.getParent()).removeView(reader);
+        reader.destroy();
+        reader = null;
+    }
     private TextView title, projectCaption, networkIndicator, hint, send, attach, stop, setupStatus, fileTitle;
     private EditText prompt;
+    private final Map<String,String> draftText = new LinkedHashMap<>();
+    private String editing = "";
+    private boolean canFork;
+    private String draftKey() {
+        return (gpt ? "gpt/" : "codex/") + (active.isEmpty() ? "new/" + nativeProject + "/" + selectedProject : active);
+    }
+    private void rememberDraft() {
+        if (prompt == null || editing.isEmpty()) return;
+        String value = prompt.getText().toString();
+        if (value.isEmpty()) draftText.remove(editing);
+        else draftText.put(editing, value);
+        if (draftText.size() > 20) draftText.remove(draftText.keySet().iterator().next());
+    }
+    private void restoreDraft() {
+        editing = draftKey();
+        prompt.setText(draftText.getOrDefault(editing, ""));
+        prompt.setSelection(prompt.length());
+    }
     private Set<String> expanded;
+    private int sidebarGeneration;
+    private JSONObject catalog = new JSONObject();
     private JSONArray threads = new JSONArray(), projects = new JSONArray(), desktopProjects = new JSONArray();
     private String active = "", threadTitle = "", fileProject = "", filePath = "", selectedProject = "", nativeProject = "";
     private String desktopName = "我的电脑", connectedOrigin = "", renderKey = "", threadRevision = "", savingPath, savingName;
@@ -95,7 +121,13 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        boolean resumeScan = state != null && state.getBoolean("scanning");
         prefs = getSharedPreferences("codex_mobile", MODE_PRIVATE);
+        if (state != null && state.containsKey("editing")) {
+            draftText.put(state.getString("editing", ""), state.getString("draft", ""));
+            selectedProject = state.getString("selectedProject", "");
+            nativeProject = state.getString("nativeProject", "");
+        }
         connection = new DeviceSession(prefs);
         networkManager = getSystemService(ConnectivityManager.class);
         active = prefs.getString("chat", "");
@@ -123,7 +155,19 @@ public final class MainActivity extends Activity {
         setContentView(root);
         if (connection.isBound()) buildWorkspace();
         else showSetup("在电脑的 Codex 移动助手里打开「连接手机」，用手机扫码，再到电脑端批准。");
+        if (resumeScan && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) root.post(this::scan);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("scanning", scanner != null && scanner.isShowing());
+        if (!setup && prompt != null) {
+            state.putString("editing", editing);
+            state.putString("draft", prompt.getText().toString());
+            state.putString("selectedProject", selectedProject);
+            state.putString("nativeProject", nativeProject);
+        }
     }
 
     @Override protected void onStart() {
@@ -135,13 +179,16 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         foreground = false;
+        if (scanner != null && !isChangingConfigurations()) { scanner.close(); scanner = null; }
         handler.removeCallbacks(heartbeat);
         try { if (networkManager != null) networkManager.unregisterNetworkCallback(networkCallback); } catch (RuntimeException ignored) {}
         super.onStop();
     }
 
     @Override protected void onDestroy() {
+        if (scanner != null) scanner.close();
         handler.removeCallbacksAndMessages(null);
+        releaseReader();
         io.shutdownNow();
         super.onDestroy();
     }
@@ -204,11 +251,15 @@ public final class MainActivity extends Activity {
 
     private void showSetup(String description) {
         setup = true;
+        releaseReader();
         root.removeAllViews();
         LinearLayout layout = column();
         pad(layout, 23, 24);
         layout.setGravity(Gravity.CENTER_VERTICAL);
-        root.addView(layout, new FrameLayout.LayoutParams(-1, -1));
+        ScrollView intro = scroll();
+        intro.setFillViewport(true);
+        intro.addView(layout, new ScrollView.LayoutParams(-1, -2));
+        root.addView(intro, new FrameLayout.LayoutParams(-1, -1));
         android.widget.ImageView artwork = new android.widget.ImageView(this);
         artwork.setImageResource(R.drawable.app_icon);
         layout.addView(artwork, new LinearLayout.LayoutParams(dp(54), dp(54)));
@@ -227,6 +278,7 @@ public final class MainActivity extends Activity {
 
     private void buildWorkspace() {
         setup = false;
+        releaseReader();
         root.removeAllViews();
         screen = new FrameLayout(this);
         root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
@@ -240,6 +292,8 @@ public final class MainActivity extends Activity {
         heading.setPadding(dp(7), 0, dp(2), 0);
         projectCaption = text("Codex 移动助手", 11, MUTED, false);
         title = text(active.isEmpty() ? "开始新的聊天" : "正在打开上次聊天", 16, INK, true);
+        projectCaption.setSingleLine(true);
+        projectCaption.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         heading.addView(projectCaption);
@@ -249,26 +303,26 @@ public final class MainActivity extends Activity {
         networkIndicator.setTextSize(12);
         networkIndicator.setContentDescription("查看连接状态");
         header.addView(networkIndicator);
-        chat.addView(header, new LinearLayout.LayoutParams(-1, dp(59)));
+        chat.addView(header, new LinearLayout.LayoutParams(-1, dp(52)));
         rule(chat, LINE);
 
-        chatScroll = scroll();
-        messages = column();
-        pad(messages, 17, 12);
-        chatScroll.addView(messages, new ScrollView.LayoutParams(-1, -2));
-        chat.addView(chatScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        reader = new ReaderView(this, this::readerAction);
+        chat.addView(reader, new LinearLayout.LayoutParams(-1, 0, 1));
         hint = text("", 12, MUTED, false);
         pad(hint, 15, 4);
         hint.setVisibility(View.GONE);
         chat.addView(hint);
         compose = row();
-        compose.setBackground(surface(WHITE, 17, 0xffcfd9e2));
-        pad(compose, 4, 4);
+        compose.setBackground(surface(0xfff6f8fa, 25, 0xffdfe5ed));
+        pad(compose, 3, 3);
         attach = icon("＋", "添加附件", MUTED, this::pickFiles);
         compose.addView(attach, new LinearLayout.LayoutParams(dp(44), dp(44)));
         prompt = new EditText(this);
         prompt.setHint("发给 Codex 的指令");
-        prompt.setTextSize(15);
+        prompt.setTextSize(16);
+        prompt.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        prompt.setHorizontallyScrolling(false);
+        restoreDraft();
         prompt.setTextColor(INK);
         prompt.setHintTextColor(MUTED);
         prompt.setMinLines(1);
@@ -282,11 +336,16 @@ public final class MainActivity extends Activity {
         stop.setVisibility(View.GONE);
         compose.addView(stop, new LinearLayout.LayoutParams(-2, dp(44)));
         send = icon("↑", "发送", WHITE, this::sendPrompt);
-        send.setBackground(surface(BLUE, 12, 0));
+        send.setBackground(surface(BLUE, 24, 0));
         compose.addView(send, new LinearLayout.LayoutParams(dp(44), dp(44)));
         LinearLayout.LayoutParams footer = new LinearLayout.LayoutParams(-1, -2);
         footer.setMargins(dp(12), dp(3), dp(12), dp(7));
         chat.addView(compose, footer);
+        chat.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            int side = Math.max(dp(10), (r-l-dp(790)) / 2);
+            if (footer.leftMargin != side) { footer.leftMargin = footer.rightMargin = side; compose.setLayoutParams(footer); }
+            if (b-t != ob-ot) prompt.setMaxLines(b-t < dp(300) ? 1 : 4);
+        });
 
         files = column();
         files.setBackgroundColor(PAPER);
@@ -337,7 +396,7 @@ public final class MainActivity extends Activity {
     }
 
     private void scan() {
-        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) new QrScanner(this, this::claim);
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scanner = new QrScanner(this, this::claim);
         else requestPermissions(new String[] {Manifest.permission.CAMERA}, CAMERA_REQUEST);
     }
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
@@ -358,6 +417,7 @@ public final class MainActivity extends Activity {
             leaseRevoked = false;
             if (boot.optBoolean("rebound")) {
                 active = threadTitle = fileProject = filePath = selectedProject = nativeProject = "";
+                draftText.clear(); editing = "";
                 expanded.clear();
                 drafts.clear();
                 approved = gpt = showFiles = false;
@@ -415,8 +475,12 @@ public final class MainActivity extends Activity {
             online = false;
             if (error instanceof MobileClient.Revoked) {
                 leaseRevoked = true;
+                draftText.clear(); editing = "";
+                chatGeneration++; filesGeneration++;
                 approved = false;
                 drafts.clear();
+                sidebarGeneration++;
+                catalog = new JSONObject();
                 threads = projects = desktopProjects = new JSONArray();
                 showSetup("电脑端已解除此手机的绑定。请重新扫码。");
             } else if (setup && setupStatus != null) {
@@ -513,7 +577,7 @@ public final class MainActivity extends Activity {
     private void openDrawer() {
         if (setup) return;
         hideKeyboard();
-        int width = Math.min(dp(302), Math.max(dp(240), root.getWidth() - dp(42)));
+        int width = Math.min(dp(348), Math.max(1, root.getWidth() - root.getPaddingLeft() - root.getPaddingRight() - dp(38)));
         drawer.setLayoutParams(new FrameLayout.LayoutParams(width, -1, Gravity.START));
         shade.setVisibility(View.VISIBLE);
         drawer.setVisibility(View.VISIBLE);
@@ -536,18 +600,21 @@ public final class MainActivity extends Activity {
     private void loadSidebar() {
         if (!approved || !online) return;
         boolean mode = gpt;
+        int request = ++sidebarGeneration;
         run(() -> {
             MobileClient client = connection.active();
             JSONObject choices = client.get(mode ? "/api/gpt/threads" : "/api/threads");
             choices.put("projects", array(client.get("/api/projects"), "projects"));
-            try { choices.put("desktopProjects", array(client.get("/api/desktop/projects"), "projects")); }
+            try { choices.put("catalog", client.get("/api/desktop/projects")); }
             catch (MobileClient.HttpFailure error) { if (error.status != 404) throw error; }
             return choices;
         }, data -> {
-            if (mode != gpt) return;
+            if (mode != gpt || request != sidebarGeneration || !approved) return;
             threads = array(data, "threads");
             projects = array(data, "projects");
-            desktopProjects = array(data, "desktopProjects");
+            catalog = data.optJSONObject("catalog");
+            if (catalog == null) catalog = new JSONObject();
+            desktopProjects = array(catalog, "projects");
             if (drawer != null && drawer.isShown()) drawSidebar();
         }, error -> { if (drawer != null && drawer.isShown()) notifyUser(explain(error)); });
     }
@@ -555,6 +622,8 @@ public final class MainActivity extends Activity {
     private TextView drawerAction(String name, Runnable then) {
         TextView button = action(name, NAV_TEXT, 0, then);
         button.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        button.setSingleLine(true);
+        button.setEllipsize(android.text.TextUtils.TruncateAt.END);
         return button;
     }
     private void label(String value) {
@@ -572,55 +641,125 @@ public final class MainActivity extends Activity {
             sidebarRows.addView(modes);
         }
         if (!gpt) sidebarRows.addView(drawerAction("＋   新建任务", () -> newChat("", "", "")));
-        label("最近聊天");
-        int count = 0;
-        for (int index = 0; index < threads.length() && count < 7; index++) {
-            JSONObject thread = threads.optJSONObject(index);
-            if (thread == null || thread.optBoolean("archived")) continue;
-            sidebarRows.addView(threadRow(thread, "", 0));
-            count++;
+        String kind = gpt ? "chatgpt" : "codex";
+        Map<String, JSONObject> folders = new LinkedHashMap<>(), chats = new LinkedHashMap<>();
+        Set<String> paths = new HashSet<>(), direct = new HashSet<>();
+        Map<String, String> members = new LinkedHashMap<>();
+        for (int i = 0; i < desktopProjects.length(); i++) {
+            JSONObject p = desktopProjects.optJSONObject(i);
+            if (p == null || !kind.equals(p.optString("kind"))) continue;
+            folders.put(p.optString("id"), p);
+            if (!p.isNull("cwd")) paths.add(normalized(p.optString("cwd")));
+            JSONArray ids = array(p, "threadIds");
+            for (int j = 0; j < ids.length(); j++) members.put(ids.optString(j), p.optString("id"));
         }
-        label("过往项目");
-        for (int index = 0; index < desktopProjects.length(); index++) {
-            JSONObject project = desktopProjects.optJSONObject(index);
-            if (project != null && project.optString("kind", "codex").equals(gpt ? "chatgpt" : "codex")) drawProject(project, true);
+        for (int i = 0; i < threads.length(); i++) {
+            JSONObject t = threads.optJSONObject(i);
+            if (t == null || t.optBoolean("archived") || t.optBoolean("isArchived")) continue;
+            String id = t.optString("id");
+            chats.put(id, t);
+            if (t.has("projectId")) members.put(id, t.isNull("projectId") ? "" : t.optString("projectId"));
         }
-        if (!gpt) for (int index = 0; index < projects.length(); index++) {
-            JSONObject project = projects.optJSONObject(index);
-            if (project != null) drawProject(project, false);
+        JSONArray overrides = array(catalog, "threadMemberships");
+        for (int i = 0; i < overrides.length(); i++) {
+            JSONObject m = overrides.optJSONObject(i);
+            if (m != null && kind.equals(m.optString("kind")))
+                members.put(m.optString("id"), m.isNull("projectId") ? "" : m.optString("projectId"));
+        }
+        JSONArray sections = array(catalog, "sections");
+        Map<String, List<JSONObject>> groups = new LinkedHashMap<>();
+        Map<String, String> labels = new LinkedHashMap<>();
+        for (int i = 0; i < sections.length(); i++) {
+            JSONObject section = sections.optJSONObject(i);
+            if (section == null) continue;
+            JSONArray refs = array(section, "items");
+            List<JSONObject> items = new ArrayList<>();
+            for (int j = 0; j < refs.length(); j++) {
+                JSONObject ref = refs.optJSONObject(j);
+                if (ref == null || !kind.equals(ref.optString("kind"))) continue;
+                String id = ref.optString("id");
+                if ("thread".equals(ref.optString("type")) && chats.containsKey(id)) direct.add(id);
+                else if (!"project".equals(ref.optString("type")) || !folders.containsKey(id)) continue;
+                items.add(ref);
+            }
+            if (items.isEmpty() && (refs.length() > 0 || !"custom".equals(section.optString("type")))) continue;
+            String id = section.optString("id");
+            labels.put(id, section.optString("name", "未命名分区"));
+            groups.put(id, items);
+        }
+
+        Map<String, List<JSONObject>> children = new LinkedHashMap<>();
+        List<JSONObject> other = new ArrayList<>();
+        for (Map.Entry<String, JSONObject> item : chats.entrySet()) {
+            if (direct.contains(item.getKey())) continue;
+            String parent = members.get(item.getKey());
+            if (folders.containsKey(parent)) children.computeIfAbsent(parent, k -> new ArrayList<>()).add(item.getValue());
+            else other.add(item.getValue());
+        }
+        Set<String> shown = new HashSet<>();
+        for (Map.Entry<String, List<JSONObject>> section : groups.entrySet()) {
+            String label = labels.get(section.getKey());
+            boolean open = disclosure(kind + ":section:" + section.getKey(), label, true, 0);
+            for (JSONObject item : section.getValue()) {
+                String id = item.optString("id");
+                boolean project = "project".equals(item.optString("type"));
+                if (!shown.add((project ? "p:" : "t:") + id) || !open) continue;
+                if (project) drawProject(folders.get(id), true, children.get(id));
+                else sidebarRows.addView(threadRow(chats.get(id), label, 15));
+            }
+            if (open && section.getValue().isEmpty()) label("      暂无内容");
+        }
+        boolean first = true;
+        for (Map.Entry<String, JSONObject> item : folders.entrySet()) {
+            if (shown.contains("p:" + item.getKey())) continue;
+            if (first) label(groups.isEmpty() ? "项目" : "未分区项目");
+            first = false;
+            drawProject(item.getValue(), true, children.get(item.getKey()));
+        }
+        if (!other.isEmpty()) {
+            label(groups.isEmpty() && folders.isEmpty() ? "最近聊天" : "其他聊天");
+            for (JSONObject thread : other) sidebarRows.addView(threadRow(thread, "", 4));
+        }
+        boolean localOpen = false, localShown = false;
+        if (!gpt) for (int i = 0; i < projects.length(); i++) {
+            JSONObject p = projects.optJSONObject(i);
+            if (p == null || paths.contains(normalized(p.optString("path")))) continue;
+            if (!localShown) { localShown = true; localOpen = disclosure("codex:files", "其他文件目录", true, 0); }
+            if (localOpen) drawProject(p, false, null);
         }
         sidebarScroll.post(() -> sidebarScroll.scrollTo(0, offset));
     }
-    private void drawProject(JSONObject project, boolean desktop) {
-        String id = project.optString("id"), name = project.optString("name", "项目"), cwd = project.optString("path", project.optString("cwd", ""));
-        String key = (gpt ? "gpt:" : "codex:") + (desktop ? "desktop:" : "folder:") + id;
-        boolean open = expanded.contains(key);
-        TextView group = drawerAction((open ? "⌄  " : "›  ") + name, () -> {
+    private boolean disclosure(String key, String name, boolean section, int inset) {
+        // Sections start open; projects start closed. Store only deviations.
+        boolean open = section != expanded.contains(key);
+        TextView group = drawerAction((open ? "⌄   " : "›   ") + name, () -> {
             if (!expanded.remove(key)) expanded.add(key);
             prefs.edit().putStringSet("expanded", new HashSet<>(expanded)).apply();
             drawSidebar();
         });
-        group.setContentDescription(name + (open ? "，收起项目" : "，展开项目"));
+        group.setContentDescription(name + (open ? "，收起" : "，展开") + (section ? "分区" : "项目"));
+        group.setTextSize(section ? 15 : 14);
+        group.setTypeface(Typeface.DEFAULT, section ? Typeface.BOLD : Typeface.NORMAL);
+        group.setPadding(dp(9 + inset), dp(5), dp(6), dp(5));
+        if (section) group.setTextColor(0xffadcbff);
         sidebarRows.addView(group);
-        if (!open) return;
-        JSONArray members = array(project, "threadIds");
-        for (int index = 0; index < threads.length(); index++) {
-            JSONObject thread = threads.optJSONObject(index);
-            if (thread != null && !thread.optBoolean("archived") && (id.equals(thread.optString("projectId")) ||
-                    !cwd.isEmpty() && normalized(cwd).equals(normalized(thread.optString("cwd"))) ||
-                    contains(members, thread.optString("id")))) {
-                sidebarRows.addView(threadRow(thread, name, 16));
-            }
-        }
+        return open;
+    }
+    private void drawProject(JSONObject project, boolean desktop, List<JSONObject> children) {
+        String id = project.optString("id"), name = project.optString("name", "项目");
+        String cwd = desktop ? project.optString("cwd", "") : project.optString("path", "");
+        String key = (gpt ? "gpt:" : "codex:") + (desktop ? "desktop:" : "folder:") + id;
+        if (!disclosure(key, name, false, 14)) return;
+        if (children != null) for (JSONObject child : children) sidebarRows.addView(threadRow(child, name, 32));
         String accessible = desktop ? localProjectId(cwd) : id;
         if (!gpt && !accessible.isEmpty()) {
             TextView files = drawerAction("项目文件", () -> { closeDrawer(); switchScreen(true); loadFiles(accessible, ""); });
-            files.setPadding(dp(27), 0, dp(8), 0);
+            files.setPadding(dp(42), 0, dp(8), 0);
             sidebarRows.addView(files);
         }
         if (!gpt && (!desktop || project.optJSONObject("capabilities") != null && project.optJSONObject("capabilities").optBoolean("createThread"))) {
             TextView create = drawerAction("在项目中新建聊天", () -> newChat(desktop ? "" : id, desktop ? id : "", name));
-            create.setPadding(dp(27), 0, dp(8), 0);
+            create.setPadding(dp(42), 0, dp(8), 0);
             sidebarRows.addView(create);
         }
     }
@@ -628,6 +767,7 @@ public final class MainActivity extends Activity {
         String id = thread.optString("id"), name = thread.optString("title", thread.optString("name", thread.optString("preview", "未命名聊天")));
         TextView view = drawerAction(name, () -> openChat(id, name, parent));
         view.setPadding(dp(10 + indent), dp(5), dp(6), dp(5));
+        view.setTypeface(Typeface.DEFAULT);
         if (id.equals(active)) view.setBackground(surface(0xff274561, 8, 0));
         return view;
     }
@@ -642,6 +782,8 @@ public final class MainActivity extends Activity {
 
     private void changeMode(boolean mode) {
         if (gpt == mode) return;
+        threads = new JSONArray();
+        sidebarGeneration++;
         gpt = mode;
         newChat("", "", "");
         loadSidebar();
@@ -652,11 +794,10 @@ public final class MainActivity extends Activity {
         openChat("", name.isEmpty() ? "开始新的聊天" : name + " · 新聊天", name);
     }
     private void openChat(String id, String name, String projectName) {
-        if (!id.equals(active) || id.isEmpty()) {
-            drafts.clear();
-            prompt.setText("");
-        }
+        rememberDraft();
         active = id;
+        if (!editing.equals(draftKey())) { drafts.clear(); restoreDraft(); }
+        canFork = false;
         threadTitle = name;
         renderKey = "";
         threadRevision = "";
@@ -670,16 +811,13 @@ public final class MainActivity extends Activity {
         saveSelection();
         title.setText(name);
         projectCaption.setText(projectName.isEmpty() ? (gpt ? "GPT" : "Codex") : projectName);
-        messages.removeAllViews();
+        downloads.clear(); decisions.clear();
         if (id.isEmpty()) showEmptyChat();
-        else { messages.addView(text("正在读取聊天…", 13, MUTED, false)); loadChat(true); }
+        else { reader.note("正在读取聊天…"); loadChat(true); }
         refreshComposer();
     }
     private void showEmptyChat() {
-        messages.removeAllViews();
-        TextView start = text(gpt ? "从侧栏选择已有的 GPT 聊天。" : "从侧栏继续已有聊天，或在下方发送一条新指令。", 14, MUTED, false);
-        pad(start, 1, 18);
-        messages.addView(start);
+        reader.note(gpt ? "从侧栏选择已有的 GPT 聊天。" : "从左侧选择聊天，或在下方输入新任务。");
         renderKey = "empty";
     }
     private void switchScreen(boolean useFiles) {
@@ -718,95 +856,44 @@ public final class MainActivity extends Activity {
         JSONObject capabilities = thread.optJSONObject("capabilities");
         readOnly = thread.optBoolean("readOnly") || thread.has("controllable") && !thread.optBoolean("controllable")
             || capabilities != null && capabilities.has("send") && !capabilities.optBoolean("send");
+        canFork = !gpt && readOnly && capabilities != null && capabilities.optBoolean("fork");
         threadCanStop = capabilities != null && capabilities.optBoolean("stop");
         threadTitle = thread.optString("title", thread.optString("name", threadTitle));
         title.setText(threadTitle.isEmpty() ? "任务对话" : threadTitle);
         JSONArray rows = array(thread, "messages"), approvals = array(data, "approvals");
         String next = rows.toString() + approvals + approveAllowed;
         if (!renderKey.equals(next)) {
-            boolean tail = chatScroll.getChildCount() == 0 ||
-                messages.getHeight() - chatScroll.getScrollY() - chatScroll.getHeight() < dp(80);
-            int offset = chatScroll.getScrollY();
-            messages.removeAllViews();
-            for (int index = 0; index < rows.length(); index++) {
-                JSONObject message = rows.optJSONObject(index);
-                if (message != null) renderMessage(message);
+            downloads.clear(); decisions.clear();
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject item = rows.optJSONObject(i);
+                if (item == null) continue;
+                JSONArray files = array(item, "attachments");
+                for (int j = 0; j < files.length(); j++) {
+                    JSONObject file = files.optJSONObject(j);
+                    if (file != null && file.optString("id").matches("[a-f0-9]{32}")) downloads.put(file.optString("id"), file);
+                }
             }
-            for (int index = 0; index < approvals.length(); index++) {
-                JSONObject approval = approvals.optJSONObject(index);
-                if (approval != null) renderApproval(approval);
+            for (int i = 0; i < approvals.length(); i++) {
+                JSONObject approval = approvals.optJSONObject(i);
+                if (approval == null) continue;
+                boolean enabled = approveAllowed && !approval.has("questions") && approval.optString("id").matches("[a-f0-9]+");
+                if (enabled) decisions.add(approval.optString("id"));
+                try { approval.put("allowed", enabled); } catch (org.json.JSONException ignored) {}
             }
-            if (messages.getChildCount() == 0) messages.addView(text("这段聊天暂无消息。", 14, MUTED, false));
+            reader.show(active, rows, approvals, jump || renderKey.isEmpty(), "");
             renderKey = next;
-            chatScroll.post(() -> chatScroll.scrollTo(0, jump || tail ? messages.getHeight() : offset));
         }
         threadRevision = data.optString("revision");
         refreshComposer();
     }
-    private void renderMessage(JSONObject message) {
-        boolean mine = "user".equals(message.optString("role"));
-        String raw = message.optString("text");
-        JSONArray attachments = array(message, "attachments");
-        if (raw.isEmpty() && attachments.length() == 0) return;
-        LinearLayout bubble = column();
-        LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(mine ? -2 : -1, -2);
-        bounds.gravity = mine ? Gravity.END : Gravity.START;
-        bounds.bottomMargin = dp(18);
-        if (mine) {
-            bounds.leftMargin = dp(33);
-            bubble.setBackground(surface(SOFT_BLUE, 13, 0));
-            pad(bubble, 12, 10);
-        } else {
-            String label = "tool".equals(message.optString("role")) ? "运行过程" : gpt ? "GPT" : "Codex";
-            TextView byline = text(label, 12, BLUE, true);
-            byline.setPadding(0, 0, 0, dp(6));
-            bubble.addView(byline);
+    private void readerAction(String action, String id) {
+        if (!approved || setup || !online) return;
+        if ("file".equals(action) && downloads.containsKey(id)) {
+            JSONObject item = downloads.get(id);
+            saveDialog("/api/attachments/" + id + "/download", item.optString("name", "附件"), item.optLong("size", -1));
+        } else if (approveAllowed && ("accept".equals(action) || "decline".equals(action)) && decisions.contains(id)) {
+            decide(id, action);
         }
-        if (!raw.isEmpty()) {
-            TextView value = text("", 15, INK, false);
-            value.setText(markdown(raw));
-            value.setTextIsSelectable(true);
-            value.setLineSpacing(dp(4), 1.06f);
-            bubble.addView(value);
-        }
-        for (int index = 0; index < attachments.length(); index++) {
-            JSONObject item = attachments.optJSONObject(index);
-            if (item == null) continue;
-            String id = item.optString("id"), name = item.optString("name", "附件");
-            if (id.matches("[a-f0-9]{32}")) bubble.addView(action("附件  " + name, BLUE, 0, () ->
-                saveDialog("/api/attachments/" + id + "/download", name, item.optLong("size", -1))));
-        }
-        messages.addView(bubble, bounds);
-    }
-    private static CharSequence markdown(String raw) {
-        String source = raw.replaceAll("(?m)^#{1,6} +", "").replaceAll("(?m)^[-*] +", "•  ");
-        SpannableStringBuilder out = new SpannableStringBuilder();
-        Matcher matcher = BOLD.matcher(source);
-        int index = 0;
-        while (matcher.find()) {
-            out.append(source.substring(index, matcher.start()));
-            int start = out.length();
-            out.append(matcher.group(1));
-            out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            index = matcher.end();
-        }
-        return out.append(source.substring(index));
-    }
-    private void renderApproval(JSONObject approval) {
-        String id = approval.optString("id");
-        if (!id.matches("[a-f0-9]+")) return;
-        LinearLayout card = column();
-        card.setBackground(surface(SOFT_BLUE, 12, LINE));
-        pad(card, 9, 6);
-        card.addView(text(approval.optString("title", "等待审批"), 14, INK, true));
-        card.addView(text(approveAllowed ? "任务等待你的决定。" : "请在电脑端处理此请求。", 13, MUTED, false));
-        if (approveAllowed && !approval.has("questions")) {
-            LinearLayout actions = row();
-            actions.addView(action("拒绝", BLUE, 0, () -> decide(id, "decline")));
-            actions.addView(action("批准", WHITE, BLUE, () -> decide(id, "accept")));
-            card.addView(actions);
-        }
-        messages.addView(card);
     }
     private void decide(String id, String decision) {
         run(() -> connection.active().send("/api/approvals/" + id, new JSONObject().put("decision", decision)),
@@ -822,7 +909,10 @@ public final class MainActivity extends Activity {
         if (setup || prompt == null) return;
         boolean canSend = approved && online && !sending && !pendingDesktopCreation && !readOnly
             && (active.isEmpty() || !renderKey.isEmpty()) && (!gpt || !active.isEmpty() && !running);
-        prompt.setEnabled(!readOnly && !pendingDesktopCreation && (!gpt || !active.isEmpty()));
+        prompt.setEnabled(true);
+        prompt.setHint(readOnly ? "输入草稿…" : gpt ? "发给 GPT…" : "发给 Codex 的指令");
+        hint.setOnClickListener(canFork ? v -> continueInBranch() : null);
+        hint.setTextColor(canFork ? BLUE : MUTED);
         send.setEnabled(canSend);
         send.setAlpha(canSend ? 1 : .4f);
         attach.setVisibility(!gpt && attachmentsAvailable ? View.VISIBLE : View.GONE);
@@ -830,13 +920,32 @@ public final class MainActivity extends Activity {
         stop.setVisibility(!gpt && running && stopAllowed && threadCanStop ? View.VISIBLE : View.GONE);
         if (!drafts.isEmpty()) showHint("已添加 " + drafts.size() + " 个附件（长按「＋」可清除）");
         else if (pendingDesktopCreation) showHint("已提交到电脑，请从项目列表打开新聊天。");
-        else if (readOnly) showHint("当前聊天可查看，继续操作请在电脑 Codex 中完成。");
+        else if (canFork) showHint("原对话只读，点此带上草稿继续分支 →");
+        else if (readOnly) showHint("当前对话只读，可先写草稿，恢复连接后发送。");
+        else if (!online) showHint("正在重连，草稿已保留。");
         else if (running) showHint(gpt ? "GPT 正在回复…" : "Codex 正在工作");
         else showHint("");
         attach.setOnLongClickListener(view -> { if (!sending) { drafts.clear(); refreshComposer(); } return true; });
     }
+    private void continueInBranch() {
+        if (!canFork || !online || sending || active.isEmpty() || gpt) return;
+        int generation = chatGeneration;
+        String path = threadPath() + "/fork";
+        sending = true;
+        run(() -> connection.active().send(path, new JSONObject()), data -> {
+            sending = false;
+            if (generation != chatGeneration) { refreshComposer(); return; }
+            JSONObject thread = data.optJSONObject("thread");
+            if (thread == null || thread.optString("id").isEmpty()) { refreshComposer(); return; }
+            draftText.put("codex/" + thread.optString("id"), prompt.getText().toString());
+            openChat(thread.optString("id"), thread.optString("title", "手机分支"), "");
+            loadSidebar();
+        }, error -> { sending = false; refreshComposer(); notifyUser(explain(error)); });
+    }
     private void sendPrompt() {
-        String value = prompt.getText().toString().trim();
+        String initialText = prompt.getText().toString();
+        String initialDraft = editing;
+        String value = initialText.trim();
         if (sending || !send.isEnabled() || value.isEmpty() && drafts.isEmpty()) return;
         hideKeyboard();
         sending = true;
@@ -869,13 +978,15 @@ public final class MainActivity extends Activity {
             return client.send(path, input);
         }, result -> {
             sending = false;
+            if (initialText.equals(draftText.get(initialDraft))) draftText.remove(initialDraft);
             if (generation != chatGeneration) { refreshComposer(); return; }
-            prompt.setText("");
+            if (initialText.contentEquals(prompt.getText())) prompt.setText("");
             drafts.clear();
             JSONObject thread = result.optJSONObject("thread");
             String nextId = thread == null ? result.optString("threadId", result.optString("id")) : thread.optString("id");
             if (!nextId.isEmpty()) {
                 active = nextId;
+                editing = draftKey();
                 saveSelection();
                 if (thread != null) applyChatResult(result, true);
                 loadChat(true);
@@ -988,7 +1099,18 @@ public final class MainActivity extends Activity {
         String query = "?path=" + Uri.encode(path);
         run(() -> connection.active().get(api + "/preview" + query), data -> {
             LinearLayout body = column();
-            TextView content = text(data.optString("text", data.optString("content", "")), 13, INK, false);
+            String raw = data.optString("text", data.optString("content", ""));
+            if (name.toLowerCase(java.util.Locale.ROOT).matches(".*[.](md|markdown|mdown)")) {
+                ReaderView article = new ReaderView(this, (kind, id) -> {});
+                body.addView(article, new LinearLayout.LayoutParams(-1, Math.max(dp(120), root.getHeight()*3/5)));
+                JSONObject row = new JSONObject();
+                try { row.put("role", "assistant").put("text", raw); } catch (org.json.JSONException ignored) {}
+                article.show(name, new JSONArray().put(row), new JSONArray(), false, "");
+                body.addView(action("下载文件", BLUE, 0, () -> saveDialog(api + "/download" + query, name, size)));
+                sheet(name, body).setOnDismissListener(d -> { body.removeView(article); article.destroy(); });
+                return;
+            }
+            TextView content = text(raw, 13, INK, false);
             content.setTypeface(Typeface.MONOSPACE);
             content.setTextIsSelectable(true);
             content.setMaxLines(23);

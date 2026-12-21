@@ -2,9 +2,9 @@
   "edition": "windows10",
   "files": [
     {
-      "bytes": 144384,
+      "bytes": 145920,
       "path": "Codex-Mobile.exe",
-      "sha256": "d8144e08aa8d60b63642fbe1a220417323e6c23463e61c1a1367efdc1ae1f3af"
+      "sha256": "96e1f3075144bfc3a009220e6ca80c4aa31f86e72bb91124e6595405ca8768eb"
     },
     {
       "bytes": 1096,
@@ -19,7 +19,7 @@
     {
       "bytes": 12879,
       "path": "README.md",
-      "sha256": "9506f8c96eb2ca7971b93637187d6abaa71f009f728fd116877aad514342cf5a"
+      "sha256": "ace625d1efcdbbe93e36a728a6efcf6dc69a320cad1d009ca78180c68e617873"
     },
     {
       "bytes": 106,
@@ -44,7 +44,7 @@
     {
       "bytes": 1582,
       "path": "build-launcher.ps1",
-      "sha256": "6a06703afada8325da8025c53e2d6636657004752d1a7a216fbb1e1c88153299"
+      "sha256": "ffd3ff266bee1aec67a9f67108acf866adee2f671070db5d9f482e06738c741b"
     },
     {
       "bytes": 6776,
@@ -57,9 +57,9 @@
       "sha256": "b84ada33e0aef1c716a408c9240a0441745870e56421af8dd18c2fea2ce8da0e"
     },
     {
-      "bytes": 1674,
+      "bytes": 997,
       "path": "docs/UPDATE-NOTES.md",
-      "sha256": "2a43250d80533c726a72d7abe08f76f9bcf2c57d8f088ef05b7e76a76aaf288f"
+      "sha256": "fde4db2a0ea48b6aa5b434b30dc97770dfba3cd52dcc6422a9c12980cbc7e993"
     },
     {
       "bytes": 2828,
@@ -114,12 +114,12 @@
     {
       "bytes": 257,
       "path": "edition.json",
-      "sha256": "ff0efc38d93792c52ca75b7b7f8d1bec11985e3985925c6e52f4e8e3ea1a3fd6"
+      "sha256": "3da170c6c6830c6a232de7aecd128f458c930df774ed350f18a1c337ff6723f1"
     },
     {
-      "bytes": 41183,
+      "bytes": 43989,
       "path": "launcher/Launcher.cs",
-      "sha256": "d4c934f9ba094b931d3459c0c421269cbd1bb435bd33097707e979e14afd9eb3"
+      "sha256": "883b0c496abcd7a9e52305e05c9701c6e43677d54e646dbf0e37f77dc101ee35"
     },
     {
       "bytes": 10685,
@@ -142,9 +142,9 @@
       "sha256": "209eac488a19c035296af1fb57168b3d68ba5a9d3265ff345c94064cfe6ee952"
     },
     {
-      "bytes": 9525,
+      "bytes": 9650,
       "path": "lib/desktop-bridge.mjs",
-      "sha256": "45577207de49b4b16e444d5c82ae60c4cc3136c2ad9b77b469e697d9c616b885"
+      "sha256": "87f1c29d5383eb6be42cd3a0d9bf56606841605414c6d4000db1148c58b6779d"
     },
     {
       "bytes": 13858,
@@ -182,9 +182,9 @@
       "sha256": "a15e417c87eb1ab417501ae5dc900c0e31b610dead231ca8ac0bce7b166be808"
     },
     {
-      "bytes": 2058256,
+      "bytes": 2058392,
       "path": "lib/plugin-bundle.json",
-      "sha256": "f53fdcf482b9139511f37477f8f7358e73eecb47925a2ded83fa229284105fb3"
+      "sha256": "81d423cb9bc047f05fc531fe8348f61217395e0dc16548f05aaf3b2b09589f52"
     },
     {
       "bytes": 1296,
@@ -224,7 +224,7 @@
     {
       "bytes": 579,
       "path": "package.json",
-      "sha256": "905c645081f9d98cdf9217583084b4aae3b97b20f283637ad0738998f18aa42c"
+      "sha256": "599f623637d605799a58c765e3a36e28b4058147ba1c589e5af33783c2dcaf18"
     },
     {
       "bytes": 40084,
@@ -242,9 +242,9 @@
       "sha256": "ae7ffc0a72459a8c57518c5b060b9153760d5c43822426a9af09af3dadde2f96"
     },
     {
-      "bytes": 121518,
+      "bytes": 122487,
       "path": "public/app.js",
-      "sha256": "4369286253b79ad34716be565de8081cb84c1c61d79668fa40c8b20118f01492"
+      "sha256": "98deaa85cf9d6e3fab6562b0c68bb8e88ee13e9ffacae93a652b3cbca9945df0"
     },
     {
       "bytes": 35362,
@@ -262,9 +262,9 @@
       "sha256": "c5b951ebb87bbd143dc62bcf2c698509ed87e551b0a15ea21220f8dc00c91185"
     },
     {
-      "bytes": 37330,
+      "bytes": 37557,
       "path": "public/index.html",
-      "sha256": "929819163f5ad1ae52eb684376566cc60bc7275d32844da742bfac4472aa3ace"
+      "sha256": "5e44eea6b5b850a5806e3ef8a39461ad548576013af630435276c116bea4405a"
     },
     {
       "bytes": 629,
@@ -272,9 +272,9 @@
       "sha256": "ffb23f16448675a342089c8413241890a7a28dc8029f736a865927f3e858286e"
     },
     {
-      "bytes": 8907,
+      "bytes": 9527,
       "path": "public/rich-content.js",
-      "sha256": "133b329b0c213b3ad16856c049b5b629bd9fe3a9c50613ccc22e14a0132a6e5e"
+      "sha256": "2757248036d6814f45fd2a77f5f5e543797abe0ee6bbe3a7613086a2878caeb7"
     },
     {
       "bytes": 17495,
@@ -287,9 +287,9 @@
       "sha256": "0ea618feff9ff1f0e7e9f92bcf0fa4e1b193183f87acb11e960ae2564bb0b41d"
     },
     {
-      "bytes": 56222,
+      "bytes": 66028,
       "path": "public/styles.css",
-      "sha256": "ca6dcc29dd3607195f22a061cf892f65e9696d364bfe8f444e95c4c064380e4e"
+      "sha256": "08e4080d95b1b6f225cef27a4519e3abebd4d048e7a8821f7d4abfef652266f1"
     },
     {
       "bytes": 121660,
@@ -349,8 +349,8 @@
   ],
   "name": "Codex 移动助手",
   "platform": "Windows 10 x64",
-  "releaseNotes": "V1.4.0 · 手机聊天与返回入口\n\n- 手机聊天栏调为紧凑布局。项目、模型与思考强度放进输入框旁的设置按钮。弹出键盘时，聊天区会跟随手机可用高度调整。\n- 已配对的手机可打开「任务列表 → 保存返回入口」，把地址加到当前浏览器的书签或主屏幕。重新打开后会继续上次的 Codex 或 GPT 聊天。\n- 电脑网页和 Codex 插件的手机连接页会显示当前返回地址。电脑需要保持在线；如果局域网地址或临时外网地址变化，请在新地址重新配对。\n\n- 新增 Android APK。手机扫码并在电脑端批准后，关闭 App、更新或切换网络仍可使用原设备绑定。换机、卸载重装、清除 App 数据或电脑端撤销后需重新扫码。\n- Android 使用原生聊天和可收起的项目侧栏，支持项目文件浏览、文本预览、下载和附件发送。Android 单个上传附件上限为 8 MiB。\n- 同一个互联网隧道运行期间使用同一随机 HTTPS 地址。若隧道重新生成，在原局域网重连可同步新地址，也可在 App 中手动更新地址。设备绑定随原电脑保留。\n- 助手每 6 小时检查一次更新。更新提醒可以选择本版本不再提示。\n\n插件使用教学\n\n1. 完整解压对应系统的 1.4.0 软件 ZIP。\n2. Windows 双击根目录 Install-Plugin.cmd，macOS 双击根目录 Install-Plugin.command。\n3. 打开 Codex，进入「插件 → Codex 移动助手」，生成二维码。手机扫码后，在电脑上批准设备。\n4. 已有配对可在同一浏览器打开返回地址。独立软件也可用 Codex-Mobile.exe 或 Start.command 启动。",
+  "releaseNotes": "Windows 10 V1.5.0 · 对话阅读与桌面分区\n\n- 聊天使用单行标题和输入栏，侧栏可切换 Codex、GPT 并按电脑分区展开项目。\n- 恢复 Windows 新版 Codex 的桌面连接，修复商店版自动发现和从目录联接启动的问题。\n- Android 预览版支持按画面实际比例扫码、Markdown、表格、代码、公式和输入草稿。与 1.4.0 分开安装，请重新扫码配对。\n- 用网页版打开聊天中的 Markdown 文件，可以直接阅读标题、列表、表格和代码。\n- 助手每 6 小时检查一次更新。想跳过当前版本，可在更新提醒中选择「本版本不再提示」。\n\n插件使用教学\n\n1. 完整解压 Windows 10 的 1.5.0 软件 ZIP。\n2. 双击根目录 Install-Plugin.cmd。\n3. 打开 Codex，进入「插件 → Codex 移动助手」，生成二维码。手机扫码后，在电脑上批准设备。\n4. 已有配对可在同一浏览器打开返回地址。独立软件也可用 Codex-Mobile.exe 启动。",
   "repository": "maxlzyver/codex-mobile-editions",
   "runtimePolicy": "preserve",
-  "version": "1.4.0"
+  "version": "1.5.0"
 }

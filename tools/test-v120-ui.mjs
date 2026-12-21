@@ -112,7 +112,7 @@ try {
         await page.locator('#appearance-size').evaluate(el=>{el.value='22';el.dispatchEvent(new Event('input',{bubbles:true}));});
       }
       // Same ID across modes deliberately exercises private snapshot isolation.
-      await page.locator('#chat-mode-gpt').tap(); await openChat(page,'电脑上的 GPT 聊天');
+      await page.locator('#sidebar-open').tap(); await page.locator('#chat-mode-gpt').tap(); await openChat(page,'电脑上的 GPT 聊天');
       assert.match(await page.locator('#messages').textContent(),/GPT 独立的答复/); assert.doesNotMatch(await page.locator('#messages').textContent(),/请查看这些附件/);
       assert.equal(await page.locator('#attach-files').isDisabled(),true); assert.equal(await page.locator('#new-thread').isDisabled(),true);
       assert.match(await page.locator('#active-model').textContent(),/沿用电脑聊天模型/);
@@ -121,7 +121,7 @@ try {
       await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(250); assert.equal(await page.locator('article[data-message-id="earlier-gpt"]').count(),1);
       await page.locator('#prompt').fill('继续这个 GPT 聊天'); await page.locator('#send').tap(); await waitUntil(()=>fixture.submissions.length===2); assert.equal(fixture.submissions[1].path,'/api/gpt/threads/chat-a/messages');
       await page.waitForFunction(()=>!document.querySelector('#send').disabled); fixture.gpt.status='running'; await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange'))); await page.waitForFunction(()=>document.querySelector('#composer-activity-label').textContent.includes('等待完成')); assert.equal(await page.locator('#send').isDisabled(),true); fixture.gpt.status='idle';
-      await page.locator('#chat-mode-codex').tap(); await openChat(page,'真实项目中的聊天'); assert.match(await page.locator('#messages').textContent(),/请查看这些附件/); assert.doesNotMatch(await page.locator('#messages').textContent(),/GPT 独立/);
+      await page.locator('#sidebar-open').tap(); await page.locator('#chat-mode-codex').tap(); await openChat(page,'真实项目中的聊天'); assert.match(await page.locator('#messages').textContent(),/请查看这些附件/); assert.doesNotMatch(await page.locator('#messages').textContent(),/GPT 独立/);
       fixture.threads['chat-a'].status='running'; await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange'))); await page.waitForSelector('#composer-activity:not(.hidden)'); assert.equal(await page.locator('#send-behavior option[value="stopThenSend"]').isDisabled(),true);
       if(role==='owner') { fixture.threads.cli.status='running'; await openChat(page,'助手任务'); await page.locator('#send-behavior').selectOption('stopThenSend'); await page.locator('#prompt').fill('停止后执行这个新要求'); await page.locator('#send').tap(); await waitUntil(()=>fixture.submissions.length===3); assert.equal(fixture.submissions[2].data.action,'stopThenSend'); }
       await page.locator('#sidebar-open').tap(); await page.locator('[data-project-id="desktop-project"] .project-new-chat').tap(); await page.locator('#prompt').fill('在真实项目创建聊天'); await page.locator('#send').tap(); await waitUntil(()=>fixture.creates.length===1); await page.waitForFunction(()=>document.querySelector('#thread-state').textContent.includes('已提交到桌面')); assert.equal(await page.locator('#send').isDisabled(),true);
@@ -129,13 +129,13 @@ try {
       // Failed Codex requests must never appear in a GPT chat with the same ID.
       fixture.threads['chat-a'].status='idle'; await openChat(page,'真实项目中的聊天'); fixture.failNextSend=true;
       await page.locator('#prompt').fill('仅属于 Codex 的未确认发送'); await page.locator('#send').tap(); await page.waitForSelector('.message-delivery[data-status="uncertain"]');
-      await page.locator('#chat-mode-gpt').tap(); await openChat(page,'电脑上的 GPT 聊天'); assert.doesNotMatch(await page.locator('#messages').textContent(),/仅属于 Codex/);
-      await page.locator('#chat-mode-codex').tap(); await openChat(page,'真实项目中的聊天');
+      await page.locator('#sidebar-open').tap(); await page.locator('#chat-mode-gpt').tap(); await openChat(page,'电脑上的 GPT 聊天'); assert.doesNotMatch(await page.locator('#messages').textContent(),/仅属于 Codex/);
+      await page.locator('#sidebar-open').tap(); await page.locator('#chat-mode-codex').tap(); await openChat(page,'真实项目中的聊天');
       // Switching modes while a draft upload is pending cancels dispatch.
       const beforeCancel=fixture.submissions.length; fixture.holdUpload=true;
       await page.locator('#attachment-input').setInputFiles({name:'取消.png',mimeType:'image/png',buffer:png}); await page.locator('#prompt').fill(''); await page.locator('#send').tap(); await waitUntil(()=>Boolean(fixture.heldUpload));
-      await page.locator('#chat-mode-gpt').tap(); fixture.heldUpload(); fixture.heldUpload=null; await page.waitForTimeout(250); assert.equal(fixture.submissions.length,beforeCancel); assert.equal(await page.locator('.attachment-draft').count(),0);
-      await page.locator('#chat-mode-codex').tap(); await openChat(page,'真实项目中的聊天');
+      await page.locator('#sidebar-open').tap(); await page.locator('#chat-mode-gpt').tap(); fixture.heldUpload(); fixture.heldUpload=null; await page.waitForTimeout(250); assert.equal(fixture.submissions.length,beforeCancel); assert.equal(await page.locator('.attachment-draft').count(),0);
+      await page.locator('#sidebar-open').tap(); await page.locator('#chat-mode-codex').tap(); await openChat(page,'真实项目中的聊天');
       const layout = await page.evaluate(()=>({viewport:innerWidth,width:document.documentElement.scrollWidth,font:getComputedStyle(document.documentElement).fontSize})); assert.equal(layout.font,'22px'); assert.ok(layout.width<=layout.viewport,JSON.stringify(layout));
       await page.screenshot({path:path.join(output,`${edition}-${width}.png`),fullPage:true});
       // An old browser's saved acknowledgement must not hide a newer available update.
